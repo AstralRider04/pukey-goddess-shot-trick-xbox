@@ -6,11 +6,11 @@
 #pragma once
 #include "game/event.hpp"
 
-// viewProjection as DrawScene's; seconds runs the drawings. Leaves the 2D state the other bar sprites leave.
+// pflViewProjection as DrawScene's; dblSeconds runs the drawings. Leaves the 2D state the other bar sprites leave.
 void DrawFlames(const EventPicture &flames, const float *pflViewProjection, double dblSeconds, bool bFemmesRoom);
 
-// The candles of the lives (LPLine 1 to 3): the first `lit` flames, turned to the eye (BP_LPCandle), and the one
-// after them going out, outSeconds in (below 0: not).
+// The candles of the lives (LPLine 1 to 3): the first `iLit` flames, turned to the eye (BP_LPCandle), and the one
+// after them going out, flOutSeconds in (below 0: not).
 constexpr int LIFE_CANDLES = 3;
 void DrawCandleFlames(const EventPicture &flames, const EventPicture &dying, const float *pflViewProjection, double dblSeconds, const float flEye[3], int iLit,
                       float flOutSeconds);

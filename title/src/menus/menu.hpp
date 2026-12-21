@@ -17,7 +17,7 @@ namespace menu {
 // Remembers where the packs are; nothing is read yet.
 void Init(const EventPack &events, const std::string &soulPack, const std::string &battlePack);
 
-// What it tells of the game. turn 0: no match going on.
+// What it tells of the game. m_iTurn 0: no match going on.
 struct Facts {
     int m_iCoins = 0, m_iExperience = 0, m_iLevel = 1, m_iRound = 1, m_iTurn = 0;
 };

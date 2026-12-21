@@ -30,10 +30,10 @@ enum class BattleEnd {
     SELF_POLLUTION,  // TrickOveruse: main plays CS_EVENT_END06_00 (the story's scene)
 };
 
-// Starts a match in the round (0 to 2) with the coins the player has; the screen is black (it fades in). firstWin: the
+// Starts a match in the round (0 to 2) with the coins the player has; the screen is black (it fades in). bFirstWin: the
 // player has never won (the first win plays CS_EVENT_010_00). The battle's pictures come from battle.pkl and the
 // event pack (the hands, the toast's clips); its props from props_*.pkl. Null if they did not load.
-// headStart: One Drink, One Chat was taken since the last match (both start at 1). withSouls: the next-round souls swallowed in
+// bHeadStart: One Drink, One Chat was taken since the last match (both start at 1). bWithSouls: the next-round souls swallowed in
 // the bar (souls::Owned().pending, which the caller then clears) work in it.
 Battle *StartBattle(const Ui &ui, const EventPack &events, int iRound, int iCoins, bool bFirstWin, uint32_t u32Seed, bool bHeadStart,
                     bool bWithSouls = true);
@@ -44,7 +44,7 @@ void FreeBattle(Battle *pBattle);
 
 // This match's win is the level's last (level 4's third): a toast that will bust only Femme is her last one (FamDefeatSealedOnCheer).
 void SetLastWin(Battle &battle, bool bLast);
-// What follows a win: final, a story scene of the level's third win; hasFragment, the third key item is held (else KeyItemSpitOnWin gives
+// What follows a win: bFinal, a story scene of the level's third win; bHasFragment, the third key item is held (else KeyItemSpitOnWin gives
 // it). Her greeting is left out before those scenes.
 void SetStoryWin(Battle &battle, bool bFinal, bool bHasFragment);
 // The level's first match: its opening scene before the bottles (levels 2 to 4: her maximum counting up, the camera close, her lines).
@@ -62,7 +62,7 @@ void DrawNumberGlow(const Battle &battle, const float *pflViewProjection);
 // The 2D part: the hands, the panels, her lines, the fades.
 void DrawBattleUi(const Battle &battle);
 // The strong drink's NegaPulse: the camera's zoom (0 to 0.06), and the flash. While it shows, the scene is drawn into post's target;
-// then DrawBattlePulse in 2D (captured: the scene is in the target; graded: look::Draw has put it on the screen) draws it, under the UI.
+// then DrawBattlePulse in 2D (bCaptured: the scene is in the target; bGraded: look::Draw has put it on the screen) draws it, under the UI.
 float BattleZoom(const Battle &battle);
 bool BattlePulseShowing(const Battle &battle);
 void DrawBattlePulse(const Battle &battle, bool bCaptured, bool bGraded);
@@ -85,4 +85,4 @@ void BattleHandChanged(Battle &battle);
 #endif
 // Test builds: what the battle is doing, for the overlay.
 const char *BattleStateName(const Battle &battle);
-const char *BattleDebug(const Battle &battle);  // the test build's overlay
+const char *BattleDebug(const Battle &battle);

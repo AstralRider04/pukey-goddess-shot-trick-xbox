@@ -19,8 +19,8 @@ namespace audio {
 bool Start();
 void Stop();
 
-// The BGM: plays the song (the game's @PlayBGM), fading it in over fadeIn seconds while the one playing fades out over
-// fadeOut. The same song again does nothing. Jingles (ME) play once: loop false. keepPlace starts the song where the
+// The BGM: plays the song (the game's @PlayBGM), fading it in over flFadeIn seconds while the one playing fades out over
+// flFadeOut. The same song again does nothing. Jingles (ME) play once: bLoop false. bKeepPlace starts the song where the
 // playing one is (the battle's tiers, bgm020-1/-2/-4, are one arrangement of the same length: the game moves between
 // them as the drinkers get drunker without starting the song over).
 void PlayMusic(const char *pszName, float flFadeIn = 0.0f, float flFadeOut = 1.0f, bool bLoop = true, bool bKeepPlace = false);
@@ -36,14 +36,14 @@ void Preload(const char *pszName);
 // For the sound log (sound_log.txt beside the program, in debug builds): a frame that took so long, as the sounds asked for in
 // it were late too.
 void FrameTook(float flSeconds);
-// A picture the main thread loaded (readAhead: its bytes were read by the thread, else it read them) and the time that took: the log's slow
+// A picture the main thread loaded (bReadAhead: its bytes were read by the thread, else it read them) and the time that took: the log's slow
 // frames say how many, and one the main thread read itself that took 30 ms or more is a line of its own.
 void NoteLoad(const char *pszName, size_t nBytes, bool bReadAhead, float flMilliseconds);
 void NoteTrouble(const std::string &what);  // a line of the log: what did not load, and why
 void NoteState(const char *pszWhat, unsigned uFreeKb, unsigned uGpuKb, unsigned uGpuReservedKb, unsigned uGpuLargestKb, const char *pszFrames);  // a line of the log: how things stand, and how the last frames ran (debug builds, every 30 s)
 // Stops the sound if it still plays (her line when a choice is made).
 void StopSound(const char *pszName);
-// Whether a sound started with PlaySound(name) still plays (for waiting on a voice line).
+// Whether a sound started with PlaySound(pszName) still plays (for waiting on a voice line).
 bool SoundPlaying(const char *pszName);
 // The voice line that sounds now and the seconds since it began; -1: none.
 float Speaking(std::string &name);
@@ -55,10 +55,10 @@ std::string Describe();
 // sound that waits to be read go first: take it for one picture at a time.
 void LockDisc();
 void UnlockDisc();
-// Reads count bytes from the file's position in pieces of 32 KB, the disc let go between them, so that a sound waiting for it is served
+// Reads nCount bytes from the file's position in pieces of 32 KB, the disc let go between them, so that a sound waiting for it is served
 // after one piece and not after a whole picture. The file is the caller's alone (its position is not kept between the pieces).
 bool ReadInPieces(SDL_IOStream *pFile, void *pInto, size_t nCount);
-// Reads count bytes at an offset the same way, for a file other threads read too: each piece seeks for itself.
+// Reads nCount bytes at an offset the same way, for a file other threads read too: each piece seeks for itself.
 bool ReadAtInPieces(SDL_IOStream *pFile, uint64_t u64Offset, void *pInto, size_t nCount);
 struct DiscLock {
     DiscLock() { LockDisc(); }

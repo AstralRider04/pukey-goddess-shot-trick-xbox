@@ -246,7 +246,7 @@ TitleResult RunTitle(SDL_Window *pWindow, Ui &ui, SDL_Gamepad *&pPad, TitleSaves
         if (phase == Phase::DIFFICULTY) {
 #ifdef DIFFICULTY_TEST
             // [Strong] picked, then Confirm.
-            static constexpr struct { float at; char press; } STEPS[] = {{3, 'd'}, {5, 'a'}, {8, 'd'}, {10, 'a'}};
+            static constexpr struct { float m_flAt; char m_cPress; } STEPS[] = {{3, 'd'}, {5, 'a'}, {8, 'd'}, {10, 'a'}};
 #else
             static constexpr struct { float m_flAt; char m_cPress; } STEPS[] = {{0.2f, 'd'}, {0.3f, 'd'}, {0.4f, 'a'}};
 #endif
@@ -262,40 +262,40 @@ TitleResult RunTitle(SDL_Window *pWindow, Ui &ui, SDL_Gamepad *&pPad, TitleSaves
 #ifdef SAVE_TEST
         // The first title: New Game. The second to the fourth: Continue (main writes the save as an older build did before the third, and damages it before the fourth). The
         // fifth: New Game, whose question is left up 4 s and refused.
-        if (phase == Phase::MENU && visit < 5 && sinceStart > 3.0f) {
-            focus = visit == 1 ? NEW_GAME : CONTINUE;
+        if (phase == Phase::MENU && s_iVisit < 5 && flSinceStart > 3.0f) {
+            iFocus = s_iVisit == 1 ? NEW_GAME : CONTINUE;
             a = true;
         }
-        if (phase == Phase::MENU && visit == 5 && !asked && sinceStart > 3.0f)
-            a = asked = true;
-        if (phase == Phase::QUESTION && inPhase > 4.0f)
+        if (phase == Phase::MENU && s_iVisit == 5 && !s_bAsked && flSinceStart > 3.0f)
+            a = s_bAsked = true;
+        if (phase == Phase::QUESTION && flInPhase > 4.0f)
             b = true;
 #else
         if (phase == Phase::MENU && flSinceStart > 3.0f)
             a = true;
 #ifdef SEEN_TEST
-        static int seenVisits = 0;  // New Game, then Continue
-        if (phase == Phase::MENU && sinceStart > 3.0f)
-            focus = seenVisits++ == 0 ? NEW_GAME : CONTINUE;
+        static int s_iSeenVisits = 0;  // New Game, then Continue
+        if (phase == Phase::MENU && flSinceStart > 3.0f)
+            iFocus = s_iSeenVisits++ == 0 ? NEW_GAME : CONTINUE;
 #endif
 #ifdef HELL_TEST
         // 99 Showdowns in Hell each time: its NEW seen first; over a save of its own New Game the first time, Continue the next.
-        static int hellVisit = 0;
-        if (phase == Phase::MENU && sinceStart > 3.0f) {
-            focus = CHALLENGE;
-            a = sinceStart > 7.5f;
-            hellVisit += a;
+        static int s_iHellVisit = 0;
+        if (phase == Phase::MENU && flSinceStart > 3.0f) {
+            iFocus = CHALLENGE;
+            a = flSinceStart > 7.5f;
+            s_iHellVisit += a;
         }
         if (phase == Phase::CHOICE) {
-            choiceFocus = hellVisit == 1 ? 1 : 0;
-            a = inPhase > 3.0f;
+            iChoiceFocus = s_iHellVisit == 1 ? 1 : 0;
+            a = flInPhase > 3.0f;
         }
 #endif
         if (phase == Phase::QUESTION) {  // its save from the last run overwritten
             iQuestionFocus = 0;
             a = true;
 #ifdef TUTORIAL_TEST
-            a = asking != TUTORIAL || inPhase > 3.0f;
+            a = iAsking != TUTORIAL || flInPhase > 3.0f;
 #else
             if (iAsking == TUTORIAL)
                 iQuestionFocus = 1;

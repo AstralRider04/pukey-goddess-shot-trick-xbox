@@ -73,11 +73,11 @@ struct State {
 // ---- Choosing -------------------------------------------------------------------------------------------------------
 
 // SelectRandomFamSkillItem for the story level (1 to 5): a weighted pick from the level's items that are enabled, whose
-// unlocked specials and her RequiredFamAlcoholPercent are met (`famPercent`: her intoxication in percent of her maximum); from
+// unlocked specials and her RequiredFamAlcoholPercent are met (`iFamPercent`: her intoxication in percent of her maximum); from
 // level 2 on, FamSkillComboBaseChance of the time (0.4, 0.7, 1.0) a weighted combo instead [INFERRED: the native code could
 // not be read in IDA]. A weight scaled FamAlcoholHalfDouble counts double from half her maximum on [INFERRED from the name].
-// The rule in force (and `not`, the one just refused) are left out while another is left.
-// strong (match::Strong): HardModifiers lets Astaquila come whatever her intoxication, and doubles the weight of the combos
+// The rule in force (and `Not`, the one just refused) are left out while another is left.
+// `bStrong` (match::Strong): HardModifiers lets Astaquila come whatever her intoxication, and doubles the weight of the combos
 // with it.
 Suggestion Pick(int iLevel, bool bStrong, int iUnlockedSpecials, int iFamPercent, const State &inForce, const Suggestion &Not, uint32_t &u32Random);
 // The rules a level can suggest, for the host check: weight of each, 0 for one not available.
@@ -106,9 +106,9 @@ bool GaugeFull(int iGauge);
 
 int GaugeMultiplier(const State &state);  // Double 2, Triple 3 (a Triple fills the gauge with one glass: "will trigger next turn")
 int CoinMultiplier(const State &state);   // Double / Triple (MultiplyCostCoin): coins earned and spent x2 / x3
-// A glass's ABV: Double and Triple multiply every drink's, except Water's (bIgnorePerGlassAlcoholEffects). `ignores` is that flag.
+// A glass's ABV: Double and Triple multiply every drink's, except Water's (bIgnorePerGlassAlcoholEffects). `bIgnores` is that flag.
 int GlassAbv(const State &state, int iAbv, bool bIgnores);
-// What a bottle drawn as `drink` becomes under the rules in force (BottleTransform, Rate in percent): rolls from `random`.
+// What a bottle drawn as `iDrink` becomes under the rules in force (BottleTransform, Rate in percent): rolls from `u32Random`.
 int TransformBottle(const State &state, int iDrink, bool bStrong, uint32_t &u32Random);
 // The bottle options Sudden Death leaves: drinks of ABV 5 and up. Returns true if the rule limits the draw to the strong.
 bool OnlyStrong(const State &state);

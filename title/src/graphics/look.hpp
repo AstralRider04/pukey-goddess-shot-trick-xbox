@@ -29,7 +29,7 @@ void GlassesBox(const float flBox[4]);  // the same for the glasses and the numb
 // After the last, in 2D: writes the parts into the target's alpha (the target still bound). The scene's matrix, for what is behind Femme.
 void SubjectsDone(const float *pflViewProjection);
 
-// In 2D, the screen bound and its depth still empty: the target's picture through the tables; then what lies over it. toScreen: straight to the screen, whose memory the
+// In 2D, the screen bound and its depth still empty: the target's picture through the tables; then what lies over it. bToScreen: straight to the screen, whose memory the
 // GPU writes faster than a texture's. Otherwise into a picture of their own (Picture), which DrawOver puts on the screen: with antialiasing every
 // pass over the screen would write all its samples.
 void Draw(bool bToScreen);

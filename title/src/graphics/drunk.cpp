@@ -169,7 +169,7 @@ int ShownLevel()
 #if DRUNK_TEST >= 0 && DRUNK_TEST <= 4
     return DRUNK_TEST;
 #elif DRUNK_TEST == 5
-    return std::clamp(static_cast<int>(testSeconds / 4), 0, 4);  // a level every 4 s, for the pictures
+    return std::clamp(static_cast<int>(g_flTestSeconds / 4), 0, 4);  // a level every 4 s, for the pictures
 #endif
 #endif
     return std::clamp(g_iLevel, 0, 4);

@@ -63,7 +63,7 @@ void EndFlames()
     glDisable(GL_ALPHA_TEST);
 }
 
-// One flame: its drawing (from the looping strip) on a quad across (dx, dz) about its foot.
+// One flame: its drawing (from the looping strip) on a quad across (flDx, flDz) about its foot.
 void FlameQuad(const EventPicture &flames, const Flame &flame, float flDx, float flDz, double dblSeconds)
 {
     int iDrawing = static_cast<int>(std::fmod(dblSeconds + flame.m_flStart, 1.0) * DRAWINGS_PER_SECOND) % DRAWINGS;
@@ -98,7 +98,6 @@ void DrawFlames(const EventPicture &flames, const float *pflViewProjection, doub
         return;
     BeginFlames(flames, pflViewProjection);
     for (const Flame &flame : bFemmesRoom ? std::span<const Flame>(ROOM_FLAMES) : std::span<const Flame>(BAR_FLAMES)) {
-        // (The sprites of the level stand still: their planes are fixed.)
         float flAcross = flame.m_flWidth / 2 * 32.0f / 28.0f;
         FlameQuad(flames, flame, std::cos(flame.m_flYaw * static_cast<float>(M_PI) / 180) * flAcross, std::sin(flame.m_flYaw * static_cast<float>(M_PI) / 180) * flAcross, dblSeconds);
     }

@@ -29,7 +29,7 @@ bool Update(float flSeconds, bool a, bool b, bool bLeft, bool bRight, bool bUp, 
 void Draw(const Ui &ui);
 
 // The aura of NS_AnimeAura_Noise_Hard_Blue on a spot holding a soul: a few blue flame tongues rising about the box
-// (low, high), drawn after the scene (alpha blended, depth tested). eye turns them to the camera.
+// (flLow, flHigh), drawn after the scene (alpha blended, depth tested). flEye turns them to the camera.
 void DrawAura(const float *pflViewProjection, const float flEye[3], const float flLow[3], const float flHigh[3], int iSeed, double dblSeconds);
 void FreeAura();  // before the graphics go: the next DrawAura reads its picture again
 

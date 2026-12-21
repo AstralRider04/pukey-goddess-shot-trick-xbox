@@ -74,7 +74,7 @@ struct Grid {
     float m_aColour[WEIGHTS][4];
     std::vector<uint16_t> m_Cells;  // four corners each, only the cells that show something
 };
-std::unique_ptr<Grid> g_OverlayGrid, g_BesideGrid, g_SmokeGrid, g_EdgeGrid, g_MosaicGrid;  // (besideGrid: the cells the overlay leaves as they are)
+std::unique_ptr<Grid> g_OverlayGrid, g_BesideGrid, g_SmokeGrid, g_EdgeGrid, g_MosaicGrid;  // (g_BesideGrid: the cells the overlay leaves as they are)
 
 // Where the picture of the edges has anything: how many of its blocks do, in the rectangle from the first to each.
 constexpr int BLOCK = 4, BLOCKS = EDGE / BLOCK;

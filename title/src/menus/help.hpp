@@ -29,14 +29,14 @@ void SetSeen(Kind kind, bool bSeen);
 void Open(Kind kind, const Ui &ui, const EventPack &events);
 void Open(std::vector<Page> pages, const EventPack &events);
 bool Showing();
-void Update(bool bNext, bool bClose, float flSeconds, int iTurn = 0);  // next: the next page, or closed at the last; turn: -1 the page before, 1 the next
+void Update(bool bNext, bool bClose, float flSeconds, int iTurn = 0);  // bNext: the next page, or closed at the last; iTurn: -1 the page before, 1 the next
 float Age();  // the seconds it has been up
 void Draw(const Ui &ui);
 
-// The "?" (its disc 0.42 of size across) about (cx, cy), in units; keyed: with the Y that opens its note.
+// The "?" (its disc 0.42 of flSize across) about (flCx, flCy), in units; bKeyed: with the Y that opens its note.
 void DrawMark(const Ui &ui, float flCx, float flCy, float flSize, bool bKeyed, float flOpacity);
 
-// The panel itself: the dim, the board (event.pkl's "notesbg"), the title on its strip, the text and the button. shown 0 to 1.
+// The panel itself: the dim, the board (event.pkl's "notesbg"), the title on its strip, the text and the button. flShown 0 to 1.
 void DrawNote(const Ui &ui, const EventPicture &board, const Page &page, float flShown, const char *pszButton = "SYS_05BTN_MNU_060");
 
 } // namespace help

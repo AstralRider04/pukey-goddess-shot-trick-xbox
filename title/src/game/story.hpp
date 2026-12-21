@@ -27,7 +27,7 @@ const char *SearchMusic(int iLevel);
 const char *BattleMusic(int iLevel, int iAlcohol);
 // The challenge's "Change the Mood": the level whose songs play instead (1 to 5; 0: not chosen). A round with level 4's Femme keeps level 4's.
 extern int g_iMood;
-const char *TalkMusic(int iLevel);  // the song of the talk on the stool
+const char *TalkMusic(int iLevel);
 
 // The endings (EndingCall; AchieveEnding's number is id + 1 of END_0n0's n).
 struct Ending {
@@ -43,7 +43,6 @@ const Ending &EndingByNumber(int iNumber);
 // The ending's look for the ending screen (RunEnding); the picture is in the story pack unless it is the first ending's.
 EndingLook LookOf(const Ending &ending, const EventPack &storyPack, const EventPack &eventPack);
 
-// The scenes.
 enum class Scene : uint8_t {
     NONE,
     LEVEL_START,   // CS_EVENT_040_01 / _070_01 / _220_01: Femme's lines as the level's first match begins
@@ -71,7 +70,6 @@ void MovieName(char (&cName)[32], const char *pszMovie, int i);
 // What a scene ended with (main acts on it).
 enum class Outcome : uint8_t { NONE, ENDING, GROWTH };  // GROWTH: an ending whose screen was shown before, its growth screen now
 
-// The buttons of a choice.
 struct ChoiceButtons {
     bool m_bOpen = false;
     int m_iCount = 0;
@@ -198,12 +196,11 @@ struct Run {
 };
 
 // Begins the scene on a search that is on its feet at the stool (the sit-down fade is part of it), or just back from a match
-// (the screen black), or, for GOLD_STOOL, already seated; level is LEVEL_START's.
+// (the screen black), or, for GOLD_STOOL, already seated; iLevel is LEVEL_START's.
 void Begin(Search &search, Scene scene, int iLevel = 0);
 // LevelAdvanced: the level's first round with its wins reset (KeyItemsLostOnLevelStart), its lines, then the match.
 void StartLevel(Search &search, int iLevel);
-// One frame of a running scene. Returns true while it runs; when it is over search.state has moved on (or the outcome
-// is ENDING/DRINK for main).
+// One frame of a running scene. When it is over search.state has moved on (or the outcome is ENDING/GROWTH for main).
 void Update(Search &search, const Presses &presses, float flSeconds, bool &bStandUp);
 // The black over the screen (0 clear).
 float Fade(const Search &search);

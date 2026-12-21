@@ -31,9 +31,9 @@ struct EventPicture {
 Colour BeginCutOut(const EventPicture &picture, float flOpacity = 1);
 void EndCutOut();
 
-// One picture of a 16:9 clip that fills the screen's height, drawn where it lies in the clip's frame (frameHeight lines tall:
+// One picture of a 16:9 clip that fills the screen's height, drawn where it lies in the clip's frame (flFrameHeight lines tall:
 // CLIP_HEIGHT for the movies, 1080 for the drawn hands). A wide screen shows the whole frame. 4:3 shows its middle, or with
-// ClipSide::RIGHT its right part (a hand that comes in from the right edge). moveX shifts it, in UMG units.
+// ClipSide::RIGHT its right part (a hand that comes in from the right edge). flMoveX shifts it, in UMG units.
 // All full-screen clips are placed here: no scene works out the screen's shape by itself.
 enum class ClipSide { MIDDLE, RIGHT };
 constexpr float CLIP_HEIGHT = 1440;
@@ -87,7 +87,7 @@ enum class ComicScene {
 
 enum class ComicResult { DONE, SKIPPED, QUIT };
 
-// An ending's screen (WB_Ending): its picture (in `pictures` when that is set, else in the comic's pack), the heading, the
+// An ending's screen (WB_Ending): its picture (in `m_pPictures` when that is set, else in the comic's pack), the heading, the
 // ending's name and her words (text keys; the words are also the voice's sound), and the Full layout's zoom into the picture.
 struct EndingLook {
     const char *m_pszPicture = "T_ENDING_000";
@@ -100,7 +100,7 @@ struct EndingLook {
     bool m_bCut = false;  // END_100: the picture at once (FadeSeconds 0), the black and the frame a second longer (KeepBackSeconds 1)
 };
 
-// Plays the comic scene on the window (the screen black behind it), the music and voices with it. pad as RunIntro's.
+// Plays the comic scene on the window (the screen black behind it), the music and voices with it. pPad as RunIntro's.
 ComicResult RunComic(SDL_Window *pWindow, const Ui &ui, SDL_Gamepad *&pPad, const EventPack &pack, ComicScene scene,
                      const EndingLook *pLook = nullptr);
 // CS_Battle_GameOver's @ShowEnding ... @HideEnding for any ending: the screen with its voice, A to go on.
@@ -138,18 +138,18 @@ void LoadPictures(const EventPack &pack, const char *pszPrefix, std::vector<Even
 void FreePictures(std::vector<EventPicture> &list);
 
 // Her line at the top of the screen (WB_MainGame_DialogueText: Font_Main 24 with its glow, centred), its last line's
-// bottom at bottom (UMG units), typed characters of it out (-1: all), at opacity.
+// bottom at flBottom (UMG units), iTyped characters of it out (-1: all), at flOpacity.
 void DrawEventLine(const Ui &ui, const std::string &text, float flBottom, int iTyped, float flOpacity, float flWaiting = -1, float flWidth = 500);
 // WB_MainGame_DialogueText's Image_WaitNext under a line that waits for A, once it is all out: the arrow (pointing down)
-// right of the text, its bottom at the text's, bobbing (WaitLoop, from 0.7 s in). waiting: seconds since it showed.
+// right of the text, its bottom at the text's, bobbing (WaitLoop, from 0.7 s in). flWaiting: seconds since it showed.
 void DrawWaitArrow(const Ui &ui, const std::vector<std::string> &lines, float flTop, float flWaiting, float flOpacity);
 // WB_Choise's hands (the comic's choice and the match's Change / Lock In): one hand's picture placed in its widget's box
 // (UMG units on the 1440-wide screen) as its 1920 x 1080 picture is, mirrored or not.
 void DrawHand(const EventPicture &picture, float x, float y, float w, float h, bool bMirrored, float flOpacity);
-// A hand's label: its brush strip (w x h units) about (cx, cy), the text (Font_Main 36) about (tx, cy), turned by degrees.
+// A hand's label: its brush strip (w x h units) about (flCx, flCy), the text (Font_Main 36) about (flTx, flCy), turned by flDegrees.
 void DrawHandLabel(const Ui &ui, const EventPicture &strip, const char *pszKey, float flCx, float flCy, float w, float h, float flTx, float flDegrees,
                    float flOpacity);
-// WB_Choise's two-line label (the word over the coin and the cost) on its strip w wide, both centred on tx: the cost red, dark on
+// WB_Choise's two-line label (the word over the coin and the cost) on its strip w wide, both centred on flTx: the cost red, dark on
 // the focused strip; dimmed when it cannot be paid.
 void DrawCostLabel(const Ui &ui, const EventPicture *pStrip, const EventPicture *pCoin, const char *pszKey, int iCost, float flCx, float flCy, float w,
                    float flTx, float flDegrees, bool bFocused, bool bCan, float flOpacity);

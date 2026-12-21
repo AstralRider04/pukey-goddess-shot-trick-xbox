@@ -100,10 +100,10 @@ int NextCursed();
 bool AllCursed();
 
 // Which soul a spot gets at a visit: the pool of the story level (ids from the table that can show up now), drawn by weight.
-// Returns 0 when none can. `taken` are the souls already placed in this visit. seed advances.
+// Returns 0 when none can. `pu8Taken` are the souls already placed in this visit. u32Seed advances.
 int Draw(uint32_t &u32Seed, int iStoryLevel, const uint8_t *pu8Taken, int iTakenCount);
 
-// Test builds: every special drink unlocked and the cards ranked up to rank (0 to 3).
+// Test builds: every special drink unlocked and the cards ranked up to iRank (0 to 3).
 void UnlockAll(int iRank);
 
 } // namespace souls

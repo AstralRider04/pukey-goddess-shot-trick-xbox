@@ -9,12 +9,12 @@
 
 #include "graphics/ui.hpp"
 
-// Runs the intro to its end on the window (the UI loaded, the audio started). pad is the controller in use, opened
+// Runs the intro to its end on the window (the UI loaded, the audio started). pPad is the controller in use, opened
 // here when one is plugged in during the intro. False when the title was asked to quit.
 bool RunIntro(SDL_Window *pWindow, Ui &ui, SDL_Gamepad *&pPad);
 
 // The Skip button (WB_Common_SkipButton) in the bottom right corner, at opacity.
-// right and bottom: the box's insets from the screen's edges (UMG units; the boot screen's by default, the comic's
+// flRight and flBottom: the box's insets from the screen's edges (UMG units; the boot screen's by default, the comic's
 // 190 and 170); button: the glyph before "Skip".
 void DrawSkipButton(const Ui &ui, float flOpacity, float flRight = 54, float flBottom = 24,
                     SDL_GamepadButton button = SDL_GAMEPAD_BUTTON_SOUTH);

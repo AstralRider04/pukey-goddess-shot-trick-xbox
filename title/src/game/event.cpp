@@ -168,7 +168,7 @@ const Step BAD_END[] = {
     {Op::WAIT, nullptr, 0.2f},
 };
 
-// END_100's (EndingLook::cut).
+// END_100's (EndingLook::m_bCut).
 const Step CUT_END[] = {
     {Op::ENDING}, {Op::VOLUME, nullptr, 0.3f, 0.3f}, {Op::WAIT, nullptr, 2.5f}, {Op::NEXT},
     {Op::VOLUME, nullptr, 0.0f, 0.3f}, {Op::ENDING_OUT, nullptr, 0.3f}, {Op::WAIT, nullptr, 1.0f},
@@ -247,9 +247,8 @@ struct Comic {
     bool m_bShowMovie = false;
     float m_flMovieStart = 0;
     float m_flClock = 0;
-    // The frame: in (1) or out (0), moving from frameFrom at frameStart.
+    // The frame: in (1) or out (0), moving from m_flFrameFrom at m_flFrameStart.
     float m_flFrameTarget = 0, m_flFrameFrom = 0, m_flFrameStart = -10;
-    // The black inside the frame.
     float m_flBlack = 0, m_flBlackFrom = 0, m_flBlackTarget = 0, m_flBlackStart = 0, m_flBlackSeconds = 0;
     // The panel's offset (UMG units down), and its move.
     float m_flOffset = 0, m_flOffsetFrom = 0, m_flOffsetTarget = 0, m_flOffsetStart = 0, m_flOffsetSeconds = 0;
@@ -381,7 +380,7 @@ void DrawHand(const EventPicture &picture, float x, float y, float w, float h, b
     EndCutOut();
 }
 
-// A label: its brush strip (w x h units) about (cx, cy), the text about (tx, cy), turned by degrees.
+// A label: its brush strip (w x h units) about (flCx, flCy), the text about (flTx, flCy), turned by flDegrees.
 void DrawCostLabel(const Ui &ui, const EventPicture *pStrip, const EventPicture *pCoin, const char *pszKey, int iCost, float flCx, float flCy, float w,
                    float flTx, float flDegrees, bool bFocused, bool bCan, float flOpacity)
 {
@@ -508,7 +507,7 @@ void FreeAll(Comic &comic)
 }
 
 // A panel picture's place on the 640 x 480 screen: its 1920 x 1080 picture centred and scaled as the PC's frame does.
-// full: ImageFull (FullMode=true), which fills the inside of the frame (ScaleToFill: a wide screen's width); else Image, fitted in it.
+// bFull: ImageFull (FullMode=true), which fills the inside of the frame (ScaleToFill: a wide screen's width); else Image, fitted in it.
 void PanelRectangle(const EventPicture &picture, bool bFull, float flOffset, float &x, float &y, float &w, float &h)
 {
     float flAcross = (INSIDE_RIGHT - INSIDE_LEFT + (IsWidescreen() ? 480 : 0)) / 1920, flDown = (INSIDE_BOTTOM - INSIDE_TOP) / 1080;
@@ -675,8 +674,6 @@ void (*g_fnComicOverlay)() = nullptr;
 void (*g_fnEventLoadStep)(const char *pszStep) = nullptr;
 int g_iComicStep = 0;
 float g_flComicClock = 0, g_flComicFrameMs = 0, g_flComicDrawMs = 0;
-
-// ---- Reading ahead --------------------------------------------------------------------------------------------------
 
 // A picture's bytes read by the thread, kept until Load takes them.
 struct PrefetchJob {

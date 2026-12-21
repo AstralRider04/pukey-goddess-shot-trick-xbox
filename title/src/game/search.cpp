@@ -41,7 +41,7 @@ constexpr float TOAST_CAMERA_BACK = 0.2f;
 namespace {
 
 constexpr int LINES = 10;  // BAR_F_NEXTBATTLE_PHASE000_000 to _090
-// What the stool's choices do (search.stool.chosen): the match, on exploring, One Drink, One Chat (until it is used this visit); in the challenge the
+// What the stool's choices do (search.m_Stool.m_iChosen): the match, on exploring, One Drink, One Chat (until it is used this visit); in the challenge the
 // rounds ahead for coins and Change the Mood with its five.
 constexpr int TO_MATCH = 0, TO_EXPLORE = 1, TO_DRINK = 2, SKIP_5 = 3, SKIP_10 = 4, CHANGE_MOOD = 5, MOOD_1 = 6;
 constexpr int MAX_CHOICES = 6;
@@ -148,7 +148,7 @@ const RabbitSpot RABBITS[RABBIT_COUNT] = {
     {{4.69f, 1.32f, -4.49f}, {0.30f, 0.30f, 0.30f}, 0x95 / 255.0f},   // RabbitTreasureBox
     {{3.48f, 1.03f, -4.18f}, {0.30f, 0.30f, 0.30f}, 0xAA / 255.0f},   // RabbitArmorStool
 };
-constexpr int RABBIT_SPOT = SPOT_COUNT;  // search.look.spot when the rabbit is looked at
+constexpr int RABBIT_SPOT = SPOT_COUNT;  // search.m_Look.m_Spot when the rabbit is looked at
 constexpr int DOOR_SPOT = SPOT_COUNT + 1;  // ... and DoorToBar
 constexpr float RABBIT_SIZE = 3.40f / 6.8686867f, SMOKE_SIZE = 3.84f / 4.0f, SMOKE_FPS = 12;
 // UBCS_MainGameRuleDataAsset's defaults (its constructor; DA_MainGameRule keeps them): the RabbitRules this port has
@@ -327,7 +327,7 @@ void Target(Search &search, Walker &walker, const float flEye[3], float flYaw, f
         }
         if (best) {
             search.m_Look.m_flFocusedAt = search.m_flClock;
-            search.m_Look.m_pszPromptKey = *best < SPOT_COUNT && SPOTS[*best].m_Kind == SpotKind::STOOL && search.m_bFamInRoom ? "SYS_BAR_NOFEMME" : SpotPrompt(*best);  // bFamInRoom
+            search.m_Look.m_pszPromptKey = *best < SPOT_COUNT && SPOTS[*best].m_Kind == SpotKind::STOOL && search.m_bFamInRoom ? "SYS_BAR_NOFEMME" : SpotPrompt(*best);
             if (!search.m_FirstEvent.m_bRunning)
                 audio::PlaySound("SearchFocus");
         }
@@ -851,7 +851,7 @@ void EndMatch(Search &search, bool bFirstWin)
     search.m_Belt = {.m_pszKey = "SYS_BAR_SEARCHSTART"};
     if (!search.m_bFamInRoom)  // (FamRetreatOnWin: no greeting)
         SayEventLine(search, bFirstWin ? "EVE_010_070" : iWonTable >= 4 ? GREETINGS_4[SDL_GetTicks() % 3] : GREETINGS[SDL_GetTicks() % 5]);
-    search.m_Standing.m_flBlackSeconds = 1.0f;   // @StartSearchMode, @Wait 1, @EnablePlayerControl, @FadeIn 1
+    search.m_Standing.m_flBlackSeconds = 1.0f;
     search.m_Standing.m_flFadeSeconds = 1.0f;
     Go(search, SearchState::STANDING);
 }
@@ -1020,7 +1020,7 @@ void UpdateSoul(Search &search, const Presses &presses, float flSeconds)
         return;
     }
     if (search.m_Offer.m_bPraying) {
-        bool bSkip = (presses.m_bA || presses.m_bB) && search.m_flSeconds - search.m_Offer.m_flPrayerAt > 0.3f;  // A or B skips it
+        bool bSkip = (presses.m_bA || presses.m_bB) && search.m_flSeconds - search.m_Offer.m_flPrayerAt > 0.3f;
         if (bSkip)
             audio::StopSound(PrayerOf(search).m_pszSound);
         if (skill::Advance(search.m_Offer.m_Prayer) || bSkip) {
@@ -1500,7 +1500,7 @@ bool UpdateSearch(Search &search, const Presses &presses, float flSeconds, Walke
             audio::PlaySound("CheckButton");
             story::Begin(search, story::Scene::PAINTING, 0);
         } else if (presses.m_bA && kind == SpotKind::BACK_DOOR && search.m_bFamInRoom) {
-            // CS_Search_FamRoomDoor with bFamInRoom: "Are you ready?" (the story's scene)
+            // CS_Search_FamRoomDoor with m_bFamInRoom: "Are you ready?" (the story's scene)
             audio::PlaySound("CheckButton");
             story::Begin(search, story::Scene::ROOM_DOOR);
         } else if (presses.m_bA && kind == SpotKind::BACK_DOOR) {
@@ -1514,7 +1514,7 @@ bool UpdateSearch(Search &search, const Presses &presses, float flSeconds, Walke
             search.m_FirstEvent.m_bToasting = false;
             Go(search, SearchState::EVENT_SEAT);
         } else if (search.m_Look.m_bAtStool && presses.m_bA && search.m_bFamInRoom) {
-            audio::PlaySound("DoorIsLocked");  // CS_Search_BarStool with bFamInRoom: its belt.
+            audio::PlaySound("DoorIsLocked");  // CS_Search_BarStool with m_bFamInRoom: its belt.
             search.m_Belt = {.m_pszKey = "SYS_BAR_FAMROOM_STOOL"};
         } else if (search.m_Look.m_bAtStool && presses.m_bA) {
             audio::PlaySound("SitDown");
@@ -1687,7 +1687,7 @@ bool UpdateSearch(Search &search, const Presses &presses, float flSeconds, Walke
         break;
     case SearchState::MATCH:  // main runs the match
     case SearchState::BAR_DRINK:
-    case SearchState::LOSE_DOOR:  // main goes on once the fade is done (search.seconds)
+    case SearchState::LOSE_DOOR:  // main goes on once the fade is done (search.m_flSeconds)
         break;
     case SearchState::BAR_TALK: {
         // CS_Search_BarDrinkTalk: @Wait 0.2, @FadeIn 0.5 Wait=false with her first line, A for each of the two; then
@@ -2390,7 +2390,7 @@ void DrawSoul(const Search &search, const Ui &ui)
     }
 }
 
-// Text at a size of its own (as the battle's): the font's baked pixels scaled to size, on the baseline at (x, y).
+// Text at a size of its own (as the battle's): the font's baked pixels scaled to size, on the baseline at (x, flBaseline).
 static void ScaledText(const UiFont *pFont, const std::string &text, float x, float flBaseline, float flSize, Align align, Colour colour)
 {
     float k = flSize / pFont->m_flPixels;

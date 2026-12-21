@@ -12,7 +12,7 @@
 #include <vector>
 
 struct Material {
-    int16_t m_i16Texture;  // into Scene::textures, -1 for none
+    int16_t m_i16Texture;  // into Scene::m_Textures, -1 for none
     uint16_t m_u16Flags;   // MATERIAL_MASKED, MATERIAL_TWO_SIDED, MATERIAL_ADDED
     float m_flCut;         // the alpha below which a masked material shows nothing
     uint8_t m_aColour[4];  // for a material without a texture
@@ -37,7 +37,7 @@ struct Draw {
     float m_aUvScale[2];
     float m_aLightOrigin[2];
     float m_aLightScale[2];
-    uint32_t m_u32Buffer;  // which of Scene::vertexBuffers firstVertex counts in
+    uint32_t m_u32Buffer;  // which of Scene::m_VertexBuffers m_u32FirstVertex counts in
     uint32_t m_u32Number;  // its place in the file
 };
 
@@ -81,7 +81,7 @@ struct Sight {
     };
     uint16_t m_u16Place = Floor::NOWHERE;
     std::vector<uint16_t> m_Indices;
-    std::vector<Run> m_Runs;           // by Draw::number
+    std::vector<Run> m_Runs;           // by Draw::m_u32Number
 };
 
 struct Scene {
@@ -89,9 +89,9 @@ struct Scene {
     std::vector<Material> m_Materials;
     std::vector<int16_t> m_Pages;    // each lightmap page's texture
     bool m_bSquared = false;         // the pages hold the light's square root, squared as it is drawn (finer steps in the dark)
-    GLuint m_aPlain[2] = {0, 0};     // with squared: white, and the light that leaves a colour as it is (draws without a texture or page)
+    GLuint m_aPlain[2] = {0, 0};     // with m_bSquared: white, and the light that leaves a colour as it is (draws without a texture or page)
     float m_flUnseenLight = 0.5f;    // lightmap value (x2) for triangles no capture saw
-    float m_aTint[3] = {1, 1, 1};    // the light on a prop without lightmaps (multiplies what unseenLight lights)
+    float m_aTint[3] = {1, 1, 1};    // the light on a prop without lightmaps (multiplies what m_flUnseenLight lights)
     std::vector<GLuint> m_VertexBuffers;  // pieces of up to PIECE_VERTICES (scene.cpp)
     std::vector<uint16_t> m_Indices;  // in ordinary memory (see LoadScene)
     std::vector<Draw> m_Draws;        // sorted by state
@@ -110,7 +110,7 @@ struct Scene {
     size_t m_nFileBytes = 0;
 };
 
-// Reads the scene file into GL (the context current). False with the reason in error. With takeRoom, what KeepRoom holds goes to it.
+// Reads the scene file into GL (the context current). False with the reason in error. With bTakeRoom, what KeepRoom holds goes to it.
 bool LoadScene(const std::string &path, Scene &scene, std::string &error, bool bTakeRoom = false);
 // The GPU's memory is the first 64 MB, and after some matches no piece of 2 MB may be left in it: room for two of the bar's three largest
 // pictures is held while the match's part of the bar (which has the third) is in its place.
@@ -123,7 +123,7 @@ extern float g_flSlantSamples;
 void SetSlantSamples(const Scene &scene, float flSamples);
 void FreeScene(Scene &scene);
 
-// Column-major 4 x 4 matrices: out = a x b (out may be one of them).
+// Column-major 4 x 4 matrices: pflOut = a x b (pflOut may be one of them).
 inline void Multiply(const float *a, const float *b, float *pflOut)
 {
     float r[16];
@@ -139,7 +139,7 @@ struct DrawCounts {
 };
 
 // A light laid over the baked lighting from above: a picture of it seen from the ceiling (its texel 128 leaves the light as
-// it is), covering the square of half size `half` metres round (x, z) = centre; outside it the picture's edge holds.
+// it is), covering the square of half size `m_flHalf` metres round (x, z) = m_aCentre; outside it the picture's edge holds.
 struct SceneLight {
     GLuint m_Picture = 0;
     float m_aCentre[2] = {0, 0};
@@ -150,7 +150,7 @@ struct SceneLight {
 // stool's spot. Returns its texture.
 GLuint MakeSpotPool(float flHalf, float flCore, float flEdge, const float flDim[3], const float flPool[3]);
 
-// Part of the scene drawn moved: every draw whose box lies inside low..high, by offset (metres). The battle's chain shelf
+// Part of the scene drawn moved: every draw whose box lies inside m_aLow..m_aHigh, by m_aOffset (metres). The battle's chain shelf
 // (BP_DrinkBoard), cooked raised, comes down with it.
 struct SceneShift {
     float m_aLow[3];
@@ -165,7 +165,7 @@ void LookFrom(Scene &scene, const float *pflEye);
 DrawCounts DrawScene(const Scene &scene, const float *pflViewProjection, const SceneLight *pLight = nullptr, const SceneShift *pShift = nullptr);
 // The same picture and the same depth, but from the third frame that nothing changes in, the picture is one kept from then and only the depth is
 // drawn: the textures and lightmaps of the bar are most of a match's frame, whose camera mostly stands still. Nothing drawn later that tests the
-// depth may lie behind farthest (a z; in a match all look down -z): what is wholly behind it is left out of the depth.
+// depth may lie behind flFarthest (a z; in a match all look down -z): what is wholly behind it is left out of the depth.
 DrawCounts DrawSceneKept(const Scene &scene, const float *pflViewProjection, const SceneLight *pLight, const SceneShift *pShift, float flFarthest);
 constexpr float ALL_DEPTH = -1e9f;
 // Makes the room for the picture, while nobody is looking (it takes a moment); without it DrawSceneKept is DrawScene.
@@ -184,7 +184,7 @@ struct OutlineLight {
     Ring m_aInside[RINGS], m_aOutside[RINGS];
 };
 
-// The outline (the PC's overlay materials BaseM_OverlayOutline_FocusGlow / _SoulGlow) on the thing with the box low..high: the
-// tint over it, the line and the band along the inside of its edges, and the halo round it. across is the width of one pixel against
+// The outline (the PC's overlay materials BaseM_OverlayOutline_FocusGlow / _SoulGlow) on the thing with the box flLow..flHigh: the
+// tint over it, the line and the band along the inside of its edges, and the halo round it. flAcross is the width of one pixel against
 // its height (0.75 on a wide screen). The scene's matrix as DrawScene had it. Clears the stencil.
 void DrawSceneGlow(const Scene &scene, const float *pflViewProjection, const float flEye[3], const float flLow[3], const float flHigh[3], const OutlineLight &light, float flAcross);

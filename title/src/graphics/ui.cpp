@@ -121,7 +121,7 @@ void ReadBootFemme(Reader &in, Ui &ui)
             u8Drawing = 0;
 }
 
-// The next code point of a UTF-8 string, from at (moved past it).
+// The next code point of a UTF-8 string, from nAt (moved past it).
 uint32_t NextCodePoint(const std::string &text, size_t &nAt)
 {
     auto byte = [&](size_t i) { return i < text.size() ? static_cast<uint8_t>(text[i]) : 0u; };
@@ -240,7 +240,7 @@ bool LoadUi(const std::string &path, Ui &ui, std::string &error, bool bLazyBarFe
             ui.m_Strings[key] = std::string(reinterpret_cast<const char *>(pu8Text), u16TextBytes);
     }
 
-    // Femme's standing picture and her talk loop: read now, or (lazyBarFemme: the bar's) only noted, to be read by
+    // Femme's standing picture and her talk loop: read now, or (bLazyBarFemme: the bar's) only noted, to be read by
     // LoadBarStanding / LoadBarTalk when they are drawn (walking, seated) and given back otherwise.
     ui.m_Path = path;
     ui.m_iStandW = in.Get<uint16_t>();
@@ -306,7 +306,7 @@ bool LoadBarStanding(Ui &ui, int iKind)
     Reader in;
     in.m_pFile = ui.m_pFile;
     {
-        audio::DiscLock lock;  // (ui.file is read by this thread alone: the reads that follow take the disc a piece at a time, so a sound is not held up)
+        audio::DiscLock lock;  // (ui.m_pFile is read by this thread alone: the reads that follow take the disc a piece at a time, so a sound is not held up)
         if (SDL_SeekIO(in.m_pFile, ui.m_aStandingAt[iKind], SDL_IO_SEEK_SET) < 0)
             return false;
     }
@@ -795,8 +795,6 @@ void DrawText(const UiFont &font, const std::string &text, float x, float flBase
     }
 }
 
-// A question (leaving, overwriting the save): the screen dimmed (ChoiceDialogDim, black at 90%), its text, its last line
-// just over YES and NO as the choice buttons.
 void DrawFittedText(const UiFont &font, const std::string &text, float x, float flMiddle, float flWidth, Colour colour)
 {
     float flWide = MeasureText(font, text), k = flWide > flWidth ? std::max(0.5f, flWidth / flWide) : 1, flHalf = (font.m_flAscent - font.m_flDescent) / 2;
@@ -812,6 +810,8 @@ void DrawFittedText(const UiFont &font, const std::string &text, float x, float 
     glPopMatrix();
 }
 
+// A question (leaving, overwriting the save): the screen dimmed (ChoiceDialogDim, black at 90%), its text, its last line
+// just over YES and NO as the choice buttons.
 void DrawQuestion(const Ui &ui, const char *pszKey, int iFocus, const char *pszFirst, const char *pszSecond)
 {
     DrawRectangle(0, 0, 640, 480, {0, 0, 0, 0.9f});

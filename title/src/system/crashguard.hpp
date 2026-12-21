@@ -21,7 +21,7 @@
 namespace crash {
 
 struct Record {
-    Record *next;
+    Record *m_pNext;
     void *m_pHandler;
 };
 
@@ -170,7 +170,7 @@ inline void Prepare()
     do { \
         uint32_t chain; \
         __asm__ volatile("movl %%fs:0, %0" : "=r"(chain)); \
-        crashRecord.next = reinterpret_cast<crash::Record *>(chain); \
+        crashRecord.m_pNext = reinterpret_cast<crash::Record *>(chain); \
         __asm__ volatile("movl %0, %%fs:0" : : "r"(&crashRecord) : "memory"); \
     } while (0)
 #else

@@ -37,7 +37,7 @@ void EndBackground();
 // Sets its own 2D state and ends it.
 void Draw();
 
-// A picture standing in the bar (the bound texture, whole, on a plane that faces the camera at z), bent as the bar behind it is. box: where it came to, in fractions of the screen (left, top, right, bottom). The PC
+// A picture standing in the bar (the bound texture, whole, on a plane that faces the camera at z), bent as the bar behind it is. pflBox: where it came to, in fractions of the screen (left, top, right, bottom). The PC
 // bends the whole picture, and Femme over a bar that moves without her floated above the counter.
 void BentQuad(const float *pflViewProjection, float flLeft, float flTop, float flRight, float flBottom, float z, float *pflBox = nullptr);
 

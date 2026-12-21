@@ -99,7 +99,7 @@ bool PukeSounds(float flFrom, float flTo)
     return false;
 }
 
-// A film over the whole screen with its sound 0.2 s in, and a song from songAt on (nullptr: none). blackSeconds: how long it is black without the film.
+// A film over the whole screen with its sound 0.2 s in, and a song from flSongAt on (nullptr: none). flBlackSeconds: how long it is black without the film.
 static bool RunFilm(SDL_Window *pWindow, SDL_Gamepad *&pPad, const char *pszName, const char *pszSoundName, const char *pszSongName, float flSongAt, float flBlackSeconds)
 {
     std::string path = MoviePath(pszName);

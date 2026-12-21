@@ -69,7 +69,7 @@ int LevelAt(int iExperience);
 // The player's level in the matches from now on.
 void SetPlayerLevel(int iLevel);
 int PlayerLevel();
-// The player's lives (LP, the candles): StatusAt(level).lives at most. A loss with one left costs it
+// The player's lives (LP, the candles): StatusAt(iLevel).m_iLives at most. A loss with one left costs it
 // (CS_Battle_Lose); with none, it is CS_EVENT_020_00. They are full at a New Game or a retry, and a level gained
 // adds the lives it gives [INF: the PC's native ResetLP / AddLP / SetLP callers were not read].
 int Lives();
@@ -141,7 +141,7 @@ struct Match {
     int m_iBuffCount = 0;
 };
 
-// A new match in the round, both at 0; seed for its random numbers.
+// A new match in the round, both at 0; u32Seed for its random numbers.
 void Start(Match &match, int iRound, uint32_t u32Seed);
 // Her maximum by round (DA_GameLevel_01 and _02).
 int FemmeMax(int iRound);
@@ -205,7 +205,7 @@ int GlassAbv(const Match &match, Drink drink);
 int BottleAbv(const Match &match, Drink drink);
 // The next turn after one without a bust.
 void NextTurn(Match &match);
-// Whether glass i can be picked at all (not smashed).
+// Whether iGlass can be picked at all (not smashed).
 bool GlassPresent(const Match &match, int iGlass);
 
 // Femme's rules (rules.hpp, rules.cpp): the hooks the match needs.
@@ -280,11 +280,10 @@ void UseKiss(Match &match);
 void UseResetShot(Match &match, int iUsedIndex);     // the other cards become random ones; maybe a Check
 // The coin of Heaven or Hell: how many turns of it per second, from its rank (RotateSpeedPercent 100, 50, 25, 10).
 float CoinSpeed(int iRank);  // the coin's drawings a second
-// The player's glass chosen for them after a Breakthrough (one of the two left, at random).
 
 // After Femme's and the player's drinks: the Pukey Kiss moves what the player gained to Femme. Judges both again.
 // The cards a draw gives (one a glass the player drank, and a special glass's own, a Demon's Liver each under Doping, the
-// Checks of Breakthrough); drawGlass[i] is the special drink a card came from (Hellmouth: none).
+// Checks of Breakthrough); pFrom[i] is the special drink a card came from (Hellmouth: none).
 int DrawCards(Match &match, Trick *pCards, Drink *pFrom);
 // The turn's draw, after the cards were added: the buffs age, Doping's cards join them, the Kiss empties the hand.
 void AgeBuffs(Match &match);

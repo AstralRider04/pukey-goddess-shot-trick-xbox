@@ -115,7 +115,7 @@ struct ToastPictures {
     float m_flLoadSeconds = 0;  // how long reading them took (the test build shows it)
 };
 
-// In the structs below main reads the pictures from the disc when the bar sets picturesWanted, sets picturesLoaded when they are
+// In the structs below main reads the pictures from the disc when the bar sets m_bPicturesWanted, sets m_bPicturesLoaded when they are
 // there, and gives them back once they are no longer wanted.
 
 // The interactable looked at and its prompt.
@@ -143,7 +143,7 @@ struct BarTalk {
     const char *m_pszSet = "BAR_TALK_PHASE000";
     int m_iNumber = 0;  // this visit's talk: <set>_<number>_0<line>0
     int m_iLine = 0;
-    std::optional<float> m_LeavingAt;  // its fade out began (search.seconds)
+    std::optional<float> m_LeavingAt;  // its fade out began (search.m_flSeconds)
     std::optional<int> m_LivesLeft;    // on the way back to the match (CS_Search_DoorToBar's RemainLife)
 };
 
@@ -153,7 +153,7 @@ struct KeyTalk {
     bool m_bIsChallenge = false;  // one line, then she leaves for the match
     Step m_Step = Step::SITTING;
     int m_iLine = 0;
-    float m_flLeavingAt = 0;  // search.seconds
+    float m_flLeavingAt = 0;  // search.m_flSeconds
 };
 
 // The player back on their feet at the stool: the screen black, then its fade in.
@@ -165,7 +165,7 @@ struct StandUp {
 // Her line at the top of the screen (SayEventLine). It goes once its voice is done while the player walks.
 struct SpokenLine {
     const char *m_pszKey = nullptr;
-    float m_flStartedAt = 0;  // search.seconds, in its state
+    float m_flStartedAt = 0;  // search.m_flSeconds, in its state
     float m_flTyped = 0;
     std::optional<float> m_FadingFor;  // seconds, once it goes
 };
@@ -197,13 +197,12 @@ struct CoinPanel {
     bool Open() const { return m_ShownAt && (!m_HiddenAt || *m_HiddenAt < *m_ShownAt); }
 };
 
-// A soul in its spot.
 struct SpotSoul {
     bool m_bThere = false;
     uint8_t m_u8Kind = 0;  // souls.hpp's id
 };
 
-// A soul taken up. Its times are search.seconds. What is swallowed is in souls::Owned().
+// A soul taken up. Its times are search.m_flSeconds. What is swallowed is in souls::Owned().
 enum class OfferStep : uint8_t {
     OFFER,      // its line, then the panel and the hands
     LAST_LINE,  // swallowed
@@ -250,7 +249,7 @@ struct NotesList {
     bool m_bPicturesLoaded = false;
 };
 
-// This visit's rabbit. Its times are search.seconds in its state.
+// This visit's rabbit. Its times are search.m_flSeconds in its state.
 struct Rabbit {
     std::optional<int> m_Spot;  // search.cpp's RABBITS
     std::optional<int> m_Note;  // the note it sits on (a DA_Tips index); none: coins only
@@ -273,7 +272,7 @@ struct ViewAngles {
 };
 struct KeyScene {
     KeyStep m_Step = KeyStep::VOMIT;
-    float m_flStepAt = 0;  // search.seconds
+    float m_flStepAt = 0;  // search.m_flSeconds
     bool m_bFromTable = false;
     bool m_bIsGold = false;
     std::optional<ViewAngles> m_ViewBefore;  // the camera's, before the vomit's look at the floor
@@ -311,7 +310,7 @@ struct ScenePictures {
     EventPicture m_Frame;  // WB_Common_Frame and her line's shadow, while a comic is up
     EventPicture m_Shadow;
     bool m_bFrameRead = false;
-    std::vector<EventPicture> m_Swallow;  // T_FAM_DRINK_A_KEY's, while plot.swallow.shown
+    std::vector<EventPicture> m_Swallow;  // T_FAM_DRINK_A_KEY's, while m_Plot.m_Swallow.m_bShown
     bool m_bSwallowRead = false;
 };
 
@@ -338,7 +337,7 @@ struct Search {
     int m_iRound = 1;
     int m_iWins = 0;  // matches won in the level
     int m_iCoins = 100;
-    int m_iMood = 0;  // the challenge's chosen songs (story::mood)
+    int m_iMood = 0;  // the challenge's chosen songs (story::g_iMood)
     bool m_bHasKey = false;   // KEY_SILVER
     bool m_bHasGold = false;  // KEY_GOLD
     bool m_bHasFragment = false;
@@ -393,7 +392,7 @@ void EndToastComic(Search &search);
 void StartBarTalk(Search &search, uint32_t u32Seed);
 
 // The way back to the match (CS_Search_DoorToBar after its movie): the bar is loaded, the player seated, the
-// screen black; her lines for the lives left (livesAfter), then the match.
+// screen black; her lines for the lives left (iLivesAfter), then the match.
 void StartReturnTalk(Search &search, int iLivesAfter);
 // After a loss with a life left: the search of LV_Sandbox_SearchMode_Toilet, walking (only its door can be used).
 void StartRestroom(Search &search);
@@ -424,7 +423,7 @@ extern const float STOOL_EYE[3];
 bool BarWantsTalkLoop(const Search &search);
 bool BarWantsStanding(const Search &search);
 
-// One frame: the state goes on by seconds with the buttons pressed. eye, yaw and pitch are the walker's view; while
+// One frame: the state goes on by seconds with the buttons pressed. flEye, flYaw and flPitch are the walker's view; while
 // seated they are replaced by the seat's. Returns true while the player can walk.
 // The choice in focus at the stool is One Drink, One Chat, the one with a "?" (@WaitChoiceWithHelp).
 bool OnBarDrinkChoice(const Search &search);
@@ -454,7 +453,7 @@ void DrawEventShaft(const float *pflViewProjection, const float flEye[3]);
 // after the scene with its matrix.
 // Whether the painting of the place is still to come: RefreshPaintingDisplays gives each its picture once
 // the one before it was seen; until then its frame holds a black canvas
-// (MI_SPECIALART_Blank). low and high: a box round the canvas, without the frame.
+// (MI_SPECIALART_Blank). flLow and flHigh: a box round the canvas, without the frame.
 bool PaintingHidden(const Search &search, float flLow[3], float flHigh[3]);
 void DrawSearchGlow(const Search &search, const Scene &scene, const float *pflViewProjection, const float flEye[3]);
 // The blue aura (BP_InteractObjectReward's NS_AnimeAura_Noise_Hard_Blue) on the spots holding a soul, while walking.

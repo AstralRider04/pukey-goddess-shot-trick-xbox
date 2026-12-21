@@ -104,7 +104,7 @@ bool Begin()
     if (g_bFailed)
         return false;
     if (g_Scene.m_Framebuffer == 0) {
-        g_bFailed = !Make(g_Scene);  // (then the scene goes to the screen)
+        g_bFailed = !Make(g_Scene);
         return !g_bFailed;
     }
     glBindFramebufferEXT(GL_FRAMEBUFFER_EXT, g_Scene.m_Framebuffer);

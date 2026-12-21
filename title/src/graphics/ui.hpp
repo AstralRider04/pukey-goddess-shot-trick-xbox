@@ -78,7 +78,7 @@ struct Ui {
 };
 
 // The picture is 640 x 480 pixels, shown 4:3, or 16:9 when the console is set to widescreen. The layouts are in the 4:3 screen's
-// 640 x 480 in both; a wide screen shows more at the sides: from -sideRoom to 640 + sideRoom (106.7 each, the PC's 1920 x 1080
+// 640 x 480 in both; a wide screen shows more at the sides: from -g_flSideRoom to 640 + g_flSideRoom (106.7 each, the PC's 1920 x 1080
 // canvas; 0 on 4:3). What the PC pins to the screen's left or right edge is drawn inside a Pinned.
 extern float g_flSideRoom;
 void FindScreenShape();  // reads the console's setting; once, after SDL_Init
@@ -96,7 +96,7 @@ struct Pinned {
 };
 // A clip rectangle in the layouts' units.
 void ClipTo(float x, float y, float flWidth, float flHeight);
-// The horizontal angle of a camera that is across degrees wide on the PC's 16:9 screen: that, or on 4:3 what keeps its height.
+// The horizontal angle of a camera that is flAcross degrees wide on the PC's 16:9 screen: that, or on 4:3 what keeps its height.
 float ScreenFov(float flAcross);
 // The film <name>.mpg in data's movies, or <name>_w.mpg on a wide screen.
 std::string MoviePath(const char *pszName);
@@ -113,7 +113,7 @@ inline float Smooth(float t)
     return t * t * (3 - 2 * t);
 }
 
-// A value on its way to another: a fade, a camera's move. `now` is read from the clock that startedAt came from.
+// A value on its way to another: a fade, a camera's move. `flNow` is read from the clock that m_flStartedAt came from.
 struct Transition {
     float m_flFrom = 0;
     float m_flTo = 0;
@@ -132,7 +132,7 @@ struct Transition {
 // A file of the title's data folder, with its whole path.
 std::string DataPath(const std::string &file);
 
-// lazyBarFemme: Femme's standing picture and talk loop (2.8 MB) are not read until LoadBarStanding / LoadBarTalk; the bar
+// bLazyBarFemme: Femme's standing picture and talk loop (2.8 MB) are not read until LoadBarStanding / LoadBarTalk; the bar
 // keeps one or the other (never in a match), the memory being what it is.
 bool LoadUi(const std::string &path, Ui &ui, std::string &error, bool bLazyBarFemme = false);
 bool LoadBarStanding(Ui &ui, int iKind);  // in place of the other one, if that is loaded
@@ -194,9 +194,9 @@ void DrawSpoken(const UiFont &font, const std::vector<std::string> &lines, float
 // A texture over a rectangle, its texture coordinates 0 to u and 0 to v.
 void DrawTexture(GLuint texture, float x, float y, float flWidth, float flHeight, float u, float v, Colour colour = {1, 1, 1, 1});
 
-// One centred line, made smaller (to half at most) where it is wider than `width` (BCS_FitTextBlock): middle is the middle of its line.
+// One centred line, made smaller (to half at most) where it is wider than `flWidth` (BCS_FitTextBlock): flMiddle is the middle of its line.
 void DrawFittedText(const UiFont &font, const std::string &text, float x, float flMiddle, float flWidth, Colour colour);
-// A question with YES and NO under it (leaving, overwriting the save, applying the settings), the screen dimmed behind. focus: an Answer.
+// A question with YES and NO under it (leaving, overwriting the save, applying the settings), the screen dimmed behind. iFocus: an Answer.
 enum Answer { YES, NO };
 void DrawQuestion(const Ui &ui, const char *pszKey, int iFocus, const char *pszFirst = "SYS_05BTN_SET_061", const char *pszSecond = "SYS_05BTN_SET_062");
 

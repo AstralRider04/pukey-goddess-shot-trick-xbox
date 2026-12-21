@@ -23,7 +23,7 @@ public:
     float FeetHeight() const { return m_aFeet[1]; }
     // Whether no triangle stands between the two points.
     bool Clear(const float flFrom[3], const float flTo[3]);
-    // An invisible wall besides the triangles, a box from (x0, z0) to (x1, z1) on the floor, or none (all 0).
+    // An invisible wall besides the triangles, a box from (flX0, flZ0) to (flX1, flZ1) on the floor, or none (all 0).
     void Block(float flX0, float flZ0, float flX1, float flZ1)
     {
         m_aBlock[0] = flX0;
@@ -51,7 +51,7 @@ private:
     float m_aOrigin[2] = {0, 0};
     int m_iColumns = 1;
     int m_iRows = 1;
-    std::vector<uint32_t> m_CellStart;  // each cell's first entry in cellTriangles_, and one past the last cell
+    std::vector<uint32_t> m_CellStart;  // each cell's first entry in m_CellTriangles, and one past the last cell
     std::vector<uint32_t> m_CellTriangles;
     std::vector<uint32_t> m_Mark;
     uint32_t m_u32Stamp = 0;

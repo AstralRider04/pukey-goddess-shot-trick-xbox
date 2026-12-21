@@ -108,7 +108,7 @@ struct Stream {
     uint32_t m_aSizes[RING] = {};
     int m_iFillIndex = 0, m_iQueueIndex = 0, m_iPlayIndex = 0;
     std::atomic<int> m_Played{0};
-    float m_flGain = 0, m_flTarget = 0, m_flRate = 0;  // fade: gain moves to target at rate a second
+    float m_flGain = 0, m_flTarget = 0, m_flRate = 0;  // fade: m_flGain moves to m_flTarget at m_flRate a second
     bool m_bStopWhenSilent = false;
     bool m_bActive = false;
 };
@@ -895,7 +895,7 @@ void LockDisc()
         return;
     SDL_ThreadID self = SDL_GetCurrentThreadID();
     Uint64 asked = self == g_MainThread ? SDL_GetTicksNS() : 0;
-    // A sound that waits to be read goes first (pictures loading one after another used to keep it waiting for all of them).
+    // A sound that waits to be read goes first, or pictures loading one after another would keep it waiting.
     // Not for long: whatever happens to the sound, the picture is read.
     if (g_DiscOwner != self)
         for (int i = 0; i < 250 && g_DiscWanted; i++)

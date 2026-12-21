@@ -702,12 +702,12 @@ restart:  // the title again after a game over
 #define LIVES_LEVEL 3
 #endif
             // LEVEL 3 (one life; make LIVES_LEVEL=6 for two, 10 for three); every match is lost at once (battle.cpp): the second with no life left.
-            experience = match::ExperienceFor(LIVES_LEVEL);
+            iExperience = match::ExperienceFor(LIVES_LEVEL);
             match::SetPlayerLevel(LIVES_LEVEL);
             match::RefillLives();
 #ifdef DEATH_LEVEL
             // The first match lost is CS_EVENT_020_00, at this story level; its Continue is then taken.
-            progress.level = DEATH_LEVEL;
+            progress.m_iLevel = DEATH_LEVEL;
             match::SetLevel(DEATH_LEVEL);
             match::SetLives(0);
 #endif
@@ -808,7 +808,7 @@ restart:  // the title again after a game over
     bool bLeftTrigger = true, bRightTrigger = true;  // the triggers as the settings' tab buttons: held until let go, as the stick
     bool bGameOver = false;
     // After a loss with a life left (lose.hpp): LS_PukePlayer (active, t seconds in), what to tell the growth screen,
-    // and what the walk afterwards is (restroomSeconds: the black fades in over its first half second).
+    // and what the walk afterwards is (`flRestroomSeconds`: the black fades in over its first half second).
     struct {
         bool m_bActive = false;
         float m_flT = 0;
@@ -816,7 +816,7 @@ restart:  // the title again after a game over
         bool m_bOverkill = false;  // the match was lost by 10 or more over the max (TripDeath)
     } puke;
     float flRestroomSeconds = 0;  // that walk, from the growth screen on
-    // The autosave: what the disk has, and when the last one was (search.clock), for the toast.
+    // The autosave: what the disk has, and when the last one was (`search.m_flClock`), for the toast.
     save::Progress stored = progress;
     float flSavedAt = -10;
     bool bSavedWell = true;
@@ -1183,7 +1183,7 @@ restart:  // the title again after a game over
                 int iWanted = 1 + static_cast<int>((t - WALK_SECONDS) / AREA_SECONDS);
                 if (iWanted < AREA_COUNT && iWanted != iArea)
                     g_bTourNextArea = true;
-                if (iWanted < AREA_COUNT)  // look around each area's start slowly
+                if (iWanted < AREA_COUNT)
                     flYaw += 0.5f * flSeconds;
                 flStickX = flStickY = 0;
             }
@@ -1238,7 +1238,7 @@ restart:  // the title again after a game over
                     souls::Swallow(souls::MISER);
                 }
 #else
-                search.spotSouls[5].kind = 33;
+                search.m_aSpotSouls[5].m_u8Kind = 33;
 #endif
 #endif
 #ifdef SOUL_COINS

@@ -65,7 +65,6 @@ int main()
         }
         CHECK(std::abs(iPairs - 8000) < 500);
     }
-    // The effects.
     {
         State none, dbl, chaser, hs, sudden, fog, tax;
         dbl.m_iRule = DOUBLE; chaser.m_iRule = CHASER; hs.m_iRule = HELLSPIRYTUS; sudden.m_iRule = SUDDEN_DEATH; fog.m_iRule = FOG; tax.m_iRule = TAX;
@@ -354,7 +353,6 @@ int main()
         m.m_Rule = rules::State{};
         match::NextTurn(m);
         CHECK(m.m_iLimitType == -1 && match::CanUseTrick(m, match::Trick::CHECK) && match::CanUseTrick(m, match::Trick::COOL_OFF));
-        // Hangover.
         match::Match h;
         match::Start(h, 0, 3);
         for (match::Trick t : {match::Trick::CHECK, match::Trick::CHECK, match::Trick::COOL_OFF})

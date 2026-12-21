@@ -25,7 +25,6 @@ bool Due(Tip tip);
 bool MatchSeen();
 // Opens the tip as a note of help.hpp, if it is due: main and the match hold still while that is up.
 bool Show(Tip tip, const Ui &ui, const EventPack &events);
-// Whether this tip is on the screen.
 bool Showing(Tip tip);
 
 } // namespace tutorial

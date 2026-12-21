@@ -188,7 +188,7 @@ struct FemmeArt {
 // The level whose drawings she has: in the challenge its own phases' limits, or all of level 4's where the round has her as there.
 int ArtLevel() { return match::TableLevel() == 4 ? 4 : match::Level(); }
 
-// sealed: CS_EVENT_230_00's toast (FinalCheers, FinalDrink, FinalResult).
+// bSealed: CS_EVENT_230_00's toast (FinalCheers, FinalDrink, FinalResult).
 FemmeArt ArtFor(int iLevel, int intoxication, bool bSealed)
 {
     static const char *const IDLES[4] = {"fidle1", "fidle3", "fidleb", "fidled"};
@@ -439,7 +439,7 @@ constexpr float CHECK_FIRE_HOLD = 1.2f;    // the Check effect's wait before the
 constexpr float COIN_RESULT = 2.0f;        // Heaven or Hell: the coin's face shown once stopped, then the drink changes
 // The spinning coin's 12 drawings over its 18 frames (PF_COINFLIP_A_1212_*); heads on frames 0 to 5 and from 15 (IsCurrentFront?).
 constexpr int COIN_FRAMES = 18, COIN_DRAWINGS[COIN_FRAMES] = {0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11};
-// The cards' framed clips (DA_SkillItemV2's movie), the sound at their start, their length; cut: bNoFadeOnMovieFinish, no black at
+// The cards' framed clips (DA_SkillItemV2's movie), the sound at their start, their length; m_bCut: bNoFadeOnMovieFinish, no black at
 // the end. A card that picks a glass plays its clip once the glass is picked (its effect waits for Skill.Movie.End), the others at once.
 struct CardFilm {
     const char *m_pszName, *m_pszSound;
@@ -523,7 +523,7 @@ constexpr float MOTE_PLACES[2][3] = {{-0.80f, 1.00f, -2.50f}, {0.0f, 1.20f, -1.7
 
 // A time long before the match's clock starts: every movement that began then is over.
 constexpr float LONG_AGO = -10;
-// Battle::previous in a phase's first frame: what happens at 0 seconds is still to come.
+// Battle::m_flPrevious in a phase's first frame: what happens at 0 seconds is still to come.
 constexpr float NOT_BEGUN = -1;
 
 // A panel that comes onto the screen and goes again.
@@ -540,7 +540,7 @@ struct Panel {
     bool HasShown() const { return m_flShownAt >= 0; }
     bool Leaving() const { return m_flHiddenAt >= m_flShownAt; }
 
-    // How far it is on its way in and out, 0 to 1, each way taking `seconds`.
+    // How far it is on its way in and out, 0 to 1, each way taking `flSeconds`.
     float In(float flNow, float flSeconds) const { return std::clamp((flNow - m_flShownAt) / flSeconds, 0.0f, 1.0f); }
     float Out(float flNow, float flSeconds) const { return Leaving() ? std::clamp((flNow - m_flHiddenAt) / flSeconds, 0.0f, 1.0f) : 0; }
     float Opacity(float flNow, float flInSeconds, float flOutSeconds) const
@@ -630,10 +630,10 @@ struct BoardSide {
     float m_flFillAt = LONG_AGO;
     std::vector<Bubble> m_Bubbles;
     float m_flBubblesDue = 0;
-    float m_flBurstLeft = 0;  // a drink's bubbles, still to come within burstSeconds
+    float m_flBurstLeft = 0;  // a drink's bubbles, still to come within m_flBurstSeconds
     float m_flBurstSeconds = 0;
     float m_flBurstDue = 0;
-    int m_iScore = 0;  // the number shown, on its way to scoreTo one by one
+    int m_iScore = 0;  // the number shown, on its way to m_iScoreTo one by one
     int m_iScoreTo = 0;
     int m_iStepsCounted = 0;
     float m_flStepSeconds = 0.5f;
@@ -791,7 +791,7 @@ struct RunningScript {
     bool m_bStepStarted = false;
 };
 
-// The trick cards in the player's hand. focused: a card, or after the last one "Pick a Shot" (over the limit "Discard").
+// The trick cards in the player's hand. m_iFocused: a card, or after the last one "Pick a Shot" (over the limit "Discard").
 struct TrickCards {
     Panel m_Hand;
     float m_flDealtAt = LONG_AGO;
@@ -1304,7 +1304,7 @@ void FreeList(std::vector<EventPicture> &list) { FreePictures(list); }
 constexpr float STREAM_AHEAD = 0.6f;
 constexpr int STREAM_UPLOADS = 2;  // read-ahead drawings put on the GPU in one frame
 
-// The held drawing at index, else the nearest earlier one that is, else a later one: what a drawing that is late shows instead.
+// The held drawing at nIndex, else the nearest earlier one that is, else a later one: what a drawing that is late shows instead.
 const EventPicture *Held(const std::vector<EventPicture> &list, size_t nIndex)
 {
     if (list.empty())
@@ -1319,8 +1319,8 @@ const EventPicture *Held(const std::vector<EventPicture> &list, size_t nIndex)
     return nullptr;
 }
 
-// since: seconds into the clip (below 0 before it starts); shows(frame): the drawing at that frame of its `frames` at fps (-1 none), the
-// last held once the clip is over. prime: the drawings due in the window are read at once (a still moment before the clip).
+// flSince: seconds into the clip (below 0 before it starts); shows(frame): the drawing at that frame of its `iFrames` at flFps (-1 none), the
+// last held once the clip is over. bPrime: the drawings due in the window are read at once (a still moment before the clip).
 void StreamClip(const EventPack &pack, const char *pszPrefix, std::vector<EventPicture> &list, int iPictures, int iFrames, float flFps,
                 const std::function<int(int)> &shows, float flSince, bool bPrime, bool bLoops = false)
 {
@@ -1519,7 +1519,7 @@ float ResultDelay(const Battle &b) { return RESULT_DELAY + (b.m_M.m_bKiss ? 0 : 
 bool StrongResult(const Battle &b) { return b.m_Results.m_iFemmeGain >= 4 || b.m_Results.m_iPlayerGain >= 4 || b.m_Win.m_bSealed; }
 
 // The toast's clips (her and the player's cheers, the drink, the results) from the CHEER phase's clock t (below 0 in BOTH, before
-// it): each one's drawings are held from shortly before they show to their last showing. prime: what is due soon is read at once.
+// it): each one's drawings are held from shortly before they show to their last showing. bPrime: what is due soon is read at once.
 void StreamToast(Battle &b, float t, bool bPrime)
 {
     const EventPack &mine = b.m_Pack;
@@ -1586,14 +1586,13 @@ void HoldDrink(Battle &b)
     b.m_Femme.m_Still = clip.frames - 1;
 }
 
-// DA_GameLevel_01's BattleBGMByAlcohol: the stem for the alcohol (the higher of the two: which drinker picks it was
-// not found).
+// DA_GameLevel_01 to _05's BattleBGMByAlcohol: the level's -1, -2 and -4 stems from two thresholds of alcohol (the higher
+// of the two: which drinker picks it was not found).
 void UpdateMusic(Battle &b)
 {
     if (b.m_Music.m_bStopped)
         return;
     int iAlcohol = std::max(b.m_M.m_Player.m_iIntoxication, b.m_M.m_Femme.m_iIntoxication);
-    // DA_GameLevel_01 to _05's BattleBGMByAlcohol: the level's -1, -2 and -4 stems from two thresholds of alcohol.
     const char *pszName = story::BattleMusic(match::Level(), iAlcohol);
     if (b.m_Music.m_Name != pszName) {
         b.m_Music.m_Name = pszName;
@@ -1616,7 +1615,7 @@ void SpawnMote(Battle &b, bool bTrail, float x, float y, float z)
             break;
         }
     if (pSlot == nullptr)
-        return;  // the pool is full: this one is dropped
+        return;
     Mote &m = *pSlot;
     m = Mote{};
     m.m_bTrail = bTrail;
@@ -1708,7 +1707,7 @@ void StartMatch(Battle &b)
     }
 #endif
 #ifdef CARD_TEST
-    // The test build for the new cards (make CARD_TEST=<card 1 to 10> [CARD_RANK=0 to 3]): every soul's unlocks and ranks, the card
+    // The test build for the cards (make CARD_TEST=<card 1 to 10> [CARD_RANK=0 to 3]): every soul's unlocks and ranks, the card
     // in hand twice and enough drunk to use it (the draw then goes over the limit).
     souls::UnlockAll(CARD_RANK_VALUE);
     for (int i = 0; i < 2; i++)
@@ -1781,8 +1780,6 @@ void StartScript(Battle &b, const Step *pScript, int iLength)
     Go(b, Phase::SCRIPT);
 }
 
-// ---- Update -----------------------------------------------------------------------------------------------------
-
 void UpdateLine(Battle &b, float flSeconds)
 {
     if (b.m_Line.m_Key.empty())
@@ -1847,10 +1844,9 @@ void UpdateHands(Battle &b, const BattleInput &in, float flSeconds)
         audio::PlaySound(b.m_Hands.m_Chosen == CHANGE_HAND ? "ClickLeftHand2" : "ClickRightHand2");
     }
     if (b.m_Hands.m_Chosen == CHANGE_HAND && flSince >= CHANGE_DONE)
-        b.m_Hands.m_Chosen.reset();  // back to waiting
+        b.m_Hands.m_Chosen.reset();
 }
 
-// A glass was picked this turn.
 bool Picked(const Battle &b) { return b.m_Picking.m_flPickedAt >= b.m_Picking.m_flShuffledAt; }
 
 // Whether the glass can be focused now: not one already taken; for Check, not one already showing its number.
@@ -2239,7 +2235,6 @@ void UpdateTrick(Battle &b, const BattleInput &in)
         AskFilm(b, trick, CARD_USE);  // opened for a card that picks a glass only when it has (UpdateCheck asks again)
 }
 
-// A glass of the Check's etc.: not one already taken or smashed (Check: also not one already showing its number).
 void ShowGlassValues(Battle &b)
 {
     for (int i = 0; i < 3; i++)
@@ -2609,7 +2604,6 @@ void UpdateRule(Battle &b)
         b.m_Board.m_flGaugeChangedAt = b.m_flClock;
         ShowSuggestion(b, false);
     }
-    // Her second line, once the first is over.
     if (!b.m_Rule.m_NextLine.empty() && b.m_Line.m_Key.empty()) {
         Say(b, b.m_Rule.m_NextLine);
         b.m_Rule.m_NextLine.clear();
@@ -3363,7 +3357,7 @@ Battle *StartBattle(const Ui &ui, const EventPack &events, int iRound, int iCoin
     match::Start(b->m_M, iRound, u32Seed);
     b->m_M.m_iCoins = iCoins;
     b->m_Purse.m_iShown = b->m_Purse.m_iGoal = iCoins;
-    if (bWithSouls) {  // the souls swallowed since the last match
+    if (bWithSouls) {
         const souls::State &owned = souls::Owned();
         b->m_Swallowed.m_iCount = owned.m_iPendingCount;
         std::copy(owned.m_Pending.begin(), owned.m_Pending.end(), b->m_Swallowed.m_Ids.begin());
@@ -4145,8 +4139,6 @@ const char *BattleDebug(const Battle &b)
     return s_szText;
 }
 
-// ---- Drawing ----------------------------------------------------------------------------------------------------
-
 namespace {
 
 void Translate(float *m, float x, float y, float z)
@@ -4216,7 +4208,7 @@ void NoteGlasses(float flX0, float flY0, float flX1, float flY1, float z)
     }
 }
 
-// A picture on an upright quad (x0..x1 across, y0..y1 down from the top), at depth z.
+// A picture on an upright quad (flX0..flX1 across, flY0..flY1 down from the top), at depth z.
 void Quad(GLuint texture, float flX0, float flY0, float flX1, float flY1, float z, float flU0 = 0, float flU1 = 1)
 {
     if (texture == 0)
@@ -4236,7 +4228,7 @@ void Quad(GLuint texture, float flX0, float flY0, float flX1, float flY1, float 
     glEnd();
 }
 
-// A clip's picture on her plane: the clip's box of its canvas placed on the plane (W x H metres), raised by lift.
+// A clip's picture on her plane: the clip's box of its canvas placed on the plane (flPlaneW x flPlaneH metres), moved by place.
 struct FemmePlace {
     float m_flX = 0, m_flY = 0, m_flZ = 0, m_flScale = 1;
     bool m_bInFront = false;  // drawn after the board and the glasses, without the depth test
@@ -4279,7 +4271,7 @@ const EventPicture *ClipPicture(const Clip &clip, const std::vector<EventPicture
     return static_cast<size_t>(iShows) < own.size() ? Held(own, static_cast<size_t>(iShows)) : nullptr;
 }
 
-// Femme: her back plane (or the movie plane), then (front = true) a flipbook's front plane over the table.
+// Femme: her back plane (or the movie plane), then (bFront = true) a flipbook's front plane over the table.
 void DrawFemme(const Battle &b, const float *pflViewProjection, bool bFront)
 {
     float flSince = b.m_flClock - b.m_Femme.m_flClipStartedAt;
@@ -4630,7 +4622,7 @@ void DrawCircles(const Battle &b)
     glEnable(GL_ALPHA_TEST);
 }
 
-// An effect's drawing on a glass, up metres over it: its box in a canvas (4:3) of that many pixels, metres across.
+// An effect's drawing on a glass, flUp metres over it: its box in a canvas (4:3) of flCanvas pixels, flMetres across.
 void DrawOnGlass(const Battle &b, int iGlass, const EventPicture &picture, float flCanvas, float flMetres, float flUp)
 {
     float x, y, k = flMetres / flCanvas;
@@ -4698,7 +4690,7 @@ void DrawGlassNumbers(const Battle &b, Slices slices = Slices::NUMBERS)
     }
 }
 
-// The scoreboard's model matrix (into out = viewProjection x model).
+// The scoreboard's model matrix (into pflOut = pflViewProjection x model).
 void BoardMatrix(const Battle &b, const float *pflViewProjection, float *pflOut)
 {
     std::memcpy(pflOut, pflViewProjection, 16 * sizeof(float));
@@ -5184,7 +5176,7 @@ void Hud(const Battle &b, const char *pszName, float x, float y, float w, float 
         DrawTexture(pPicture->m_Texture, U(x), U(y), U(w), U(h), 1, 1, colour);
 }
 
-// Text at a size of its own: the font's baked pixels scaled to size (pixels), on the baseline at (x, y) pixels.
+// Text at a size of its own: the font's baked pixels scaled to flSize (pixels), on the baseline at (x, flBaseline) pixels.
 void SizedText(const UiFont *pFont, const std::string &text, float x, float flBaseline, float flSize, Align align, Colour colour,
                Colour glow = {0, 0, 0, 0})
 {
@@ -5280,7 +5272,7 @@ void DrawPlayerHand(const Battle &b)
     }
 }
 
-// WB_Choise: the hands (labels false), or their Change / Lock In labels (true).
+// WB_Choise: the hands (bLabels false), or their Change / Lock In labels (true).
 void DrawHands(const Battle &b, bool bLabels)
 {
     if (!b.m_Hands.m_bUp || b.m_HandDrawings.m_Wait.empty())
@@ -5321,7 +5313,6 @@ void DrawHands(const Battle &b, bool bLabels)
             DrawHandLabel(b.m_Ui, b.m_HandDrawings.m_aStrips[bFocused ? 3 : 1], b.m_Phase == Phase::RULE ? "SYS_05BTN_ING_051" : "SYS_05BTN_ING_001", 1310, 866 + y, 800, 113, 1268, -4, flOpacity);
             continue;
         }
-        // Change, with its cost.
         DrawCostLabel(b.m_Ui, Picture(b, bFocused ? "obiL2f" : "obiL2"), Picture(b, "handcoin"),
                       b.m_Phase == Phase::RULE ? "SYS_05BTN_ING_050" : "SYS_05BTN_ING_000", b.m_Hands.m_iChangeCost, 222, 875 + y, 504, 222, 4, bFocused,
                       HandChangeable(b) || b.m_Hands.m_Chosen == CHANGE_HAND, flOpacity);
@@ -5635,7 +5626,7 @@ void DrawBattlePulse(const Battle &b, bool bCaptured, bool bGraded)
 
 // ---- The trick cards (2D) ----
 
-// A card (225 x 400 units) centred on (cx, cy), turned by degrees, scaled, tinted.
+// A card (225 x 400 units) centred on (flCx, flCy), turned by flDegrees, scaled, tinted.
 void DrawCard(const Battle &b, const char *pszName, float flCx, float flCy, float flDegrees, float flSx, float flSy, Colour colour)
 {
     const EventPicture *pPicture = Picture(b, pszName);

@@ -33,7 +33,7 @@ uint32_t Tag(const char *pszName)
     return u32Tag;
 }
 
-// Reads size bytes at offset; false at a short read. The disc is held a piece at a time: music and sounds may play on through a load.
+// Reads nSize bytes at u32Offset; false at a short read. The disc is held a piece at a time: music and sounds may play on through a load.
 bool ReadAt(SDL_IOStream *pFile, uint32_t u32Offset, void *pInto, size_t nSize)
 {
     return audio::ReadAtInPieces(pFile, u32Offset, pInto, nSize);
@@ -870,7 +870,7 @@ DrawCounts DrawScene(const Scene &scene, const float *pflViewProjection, const S
     return counts;
 }
 
-// The depth alone of what DrawScene draws, without what is wholly behind farthest.
+// The depth alone of what DrawScene draws, without what is wholly behind flFarthest.
 static DrawCounts DrawSceneDepth(const Scene &scene, const float *pflViewProjection, const SceneShift *pShift, float flFarthest)
 {
     float aShifted[16];

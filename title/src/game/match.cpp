@@ -81,7 +81,7 @@ constexpr PlayerStatus STATUS[PLAYER_LEVELS] = {
     {34, 3, 2, 7, 7, 125},
 };
 int g_iPlayerLevel = 1;
-int g_iLives = 0;  // the player's lives (Lives())
+int g_iLives = 0;
 constexpr int VICTORY_MULTIPLIER = 2;
 constexpr int OVERKILL_MARGIN = 10;
 constexpr int OVERKILL_COINS = 5;

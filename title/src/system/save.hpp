@@ -43,7 +43,7 @@ struct Progress {
     std::array<uint8_t, souls::PENDING_MAX> m_Pending{};
     int m_iPendingCount = 0;
     bool m_bLustTip = false;
-    // The souls swallowed last and the cards' ranks looked at (the in-game menu); menuKnown false: a save from before them.
+    // The souls swallowed last and the cards' ranks looked at (the in-game menu); m_bMenuKnown false: a save from before them.
     std::array<uint8_t, souls::RECENT_MAX> m_Recent{};
     int m_iRecentCount = 0;
     std::array<uint8_t, souls::CARD_COUNT> m_SeenRank{1, 1, 1};
@@ -60,7 +60,7 @@ struct Progress {
 
 // Which of the two saves the functions below are about: the story's, or 99 Showdowns in Hell's (challenge.ini, challenge_previous.ini beside it).
 void UseChallenge(bool bChallenge);
-extern bool g_bChallengeSeen;  // Progress::seenChallenge as it is now
+extern bool g_bChallengeSeen;  // Progress::m_bSeenChallenge as it is now
 // Whether the endings reached open 99 Showdowns in Hell, and a new game of it for who has this story.
 bool ChallengeOpen(uint32_t u32Endings);
 Progress NewChallenge(const Progress &story);

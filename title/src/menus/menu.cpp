@@ -229,8 +229,6 @@ bool AnyNew()
     return false;
 }
 
-// ---- Drawing ----
-
 // WB_UINavButton_Text: the plate, red with white text when it has the focus.
 void DrawButton(const Ui &ui, const char *pszKey, float x, float y, float w, float h, bool bFocused, float v)
 {
@@ -252,7 +250,6 @@ void DrawPanel(const Ui &ui, const char *pszHeading, float v)
         DrawText(*pH38, Text(ui, pszHeading), U(720), U(28) + pH38->m_flAscent, Align::CENTRE, {0x2C / 255.0f, 0xCD / 255.0f, 0x84 / 255.0f, v});
 }
 
-// Where the content panel's left and right edges are.
 float ContentLeft() { return IsWidescreen() ? -110.0f : 60.0f; }
 float ContentRight() { return IsWidescreen() ? 1550.0f : 1380.0f; }
 constexpr float CONTENT_TOP = 150, CONTENT_BOTTOM = 930;

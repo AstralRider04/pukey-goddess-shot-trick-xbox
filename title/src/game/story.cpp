@@ -480,8 +480,6 @@ void BuildTalk120(const Search &search)
     Add(Op::TO_DRINK);
 }
 
-// ---- The others -------------------------------------------------------------------------------------------------------------
-
 void BuildGoldKey(const Search &)
 {
     // CS_EVENT_050_00.
@@ -702,7 +700,7 @@ void BuildSelfPollution()
     End(6);
 }
 
-// The three paintings (CS_Search_Painting_*): a looping movie (tools/make_paintings.py), its lines without voice, the tip. level: 0 FamRoom, 1 Toilet, 2 Bar.
+// The three paintings (CS_Search_Painting_*): a looping movie (tools/make_paintings.py), its lines without voice, the tip. iLevel: 0 FamRoom, 1 Toilet, 2 Bar.
 void BuildPaintingLines(int iLevel)
 {
     static const int COUNT[3] = {9, 10, 7};
@@ -989,8 +987,6 @@ void Finish(Search &search)
 }
 
 } // namespace
-
-// ---- Public ---------------------------------------------------------------------------------------------------------------
 
 int g_iMood = 0;
 

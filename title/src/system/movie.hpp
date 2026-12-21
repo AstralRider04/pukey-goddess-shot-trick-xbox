@@ -13,7 +13,7 @@
 
 namespace pukey::video {
 
-// How far OpenMovieInSteps has got.
+// How far OpenMovieStep has got.
 enum class OpenStep : uint8_t {
     CLOSED,
     FILE_OPEN,    // the file and its headers read, the texture made
@@ -45,12 +45,12 @@ struct Movie {
     double m_dblLongestDecodeMilliseconds = 0.0;
 };
 
-// Opens the movie at path into movie (which must be closed): its texture made, its first picture decoded and drawn
+// Opens the movie at pszPath into movie (which must be closed): its texture made, its first picture decoded and drawn
 // into it, its clock at 0 and paused. Needs the title's OpenGL context to be current.
 [[nodiscard]] xodk::media::video::OpenResult OpenMovie(const char *pszPath, Movie &movie);
 
 // The same, one step a call (OpenStep), for a title opening a movie ahead while another plays: call it once a frame
-// until movie.step is READY. Each step is shorter than one of her pictures (in xemu: the file 20 ms, its
+// until movie.m_Step is READY. Each step is shorter than one of her pictures (in xemu: the file 20 ms, its
 // sound 33 ms, its first picture 28 ms; a picture lasts 41.7 ms at 24 a second), where the whole open would hold the
 // playing movie's picture two frames too long. On a failure the movie is left closed.
 [[nodiscard]] xodk::media::video::OpenResult OpenMovieStep(const char *pszPath, Movie &movie);
