@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT
+     SPDX-FileCopyrightText: 2026 PUKEY GODDESS SHOT TRICK XBOX contributors -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PUKEY scene preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 13px system-ui, sans-serif; color: #eee; }
+  #view { position: absolute; inset: 0; }
+  #vignette { position: absolute; inset: 0; pointer-events: none; }
+  #panel { position: absolute; top: 10px; left: 10px; background: rgba(0,0,0,.6); padding: 10px 12px; border-radius: 6px; line-height: 1.7; }
+  #panel label { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+  #panel input[type=range] { width: 140px; }
+  button { font: inherit; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="view"></div>
+<div id="vignette"></div>
+<div id="panel">
+  <div id="title">loading…</div>
+  <label>exposure (EV) <input id="ev" type="range" min="-4" max="4" step="0.1" value="0"></label>
+  <label>sky light <input id="sky" type="range" min="0" max="3" step="0.05" value="1"></label>
+  <label>post process <input id="post" type="checkbox" checked></label>
+  <label>shadows <input id="shadows" type="checkbox" checked></label>
+  <label>field of view <input id="fov" type="range" min="30" max="120" step="1" value="90"></label>
+  <button id="seat">back to the game's camera</button>
+  <button id="copy">copy a link to this view</button>
+  <div id="where" style="font-family: monospace; margin-top: 4px"></div>
+  <div style="opacity: .7">drag: turn · right drag: move · wheel: closer</div>
+</div>
+<script type="module">
+// Lights the scene (tools/scene.py) as the game does: its point, spot and directional lights in their own units
+// (candelas and lux, as three.js takes them), its fixed exposure (Min = Max Brightness in EV100, plus the bias) and
+// filmic tone curve, a sky light as an even fill, and the post process volume's saturation, contrast and vignette.
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const params = new URLSearchParams(location.search);
+const sceneName = params.get("scene") || "match";
+// UE camera: location (cm), yaw (degrees), horizontal FOV. Defaults: the player's seat in the match.
+const seat = (params.get("camera") || "-60,-90,196,-90,90").split(",").map(Number);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.getElementById("view").appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, 1, 0.02, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+const hemi = new THREE.HemisphereLight(0xffffff, 0x000000, 0);
+scene.add(hemi);
+
+function placeSeat() {
+  const [x, y, z, yaw, hfov] = seat;
+  camera.position.set(x / 100, z / 100, y / 100);  // UE (X, Y, Z) cm -> glTF (X, Z, Y) m
+  const r = THREE.MathUtils.degToRad(yaw);
+  const p = THREE.MathUtils.degToRad(seat[5] || 0);
+  const forward = new THREE.Vector3(Math.cos(r) * Math.cos(p), Math.sin(p), Math.sin(r) * Math.cos(p));
+  controls.target.copy(camera.position).addScaledVector(forward, 0.3);
+  camera.userData.hfov = hfov;
+  resize();
+  controls.update();
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  const hfov = THREE.MathUtils.degToRad(camera.userData.hfov || 90);
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(hfov / 2) / camera.aspect));
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+
+let baseExposure = 1, post = null;
+function applyPost() {
+  const on = document.getElementById("post").checked && post;
+  renderer.toneMappingExposure = baseExposure * Math.pow(2, Number(document.getElementById("ev").value));
+  renderer.domElement.style.filter = on ? `saturate(${post.ColorSaturation[0]}) contrast(${post.ColorContrast[0]})` : "";
+  const v = on ? post.VignetteIntensity : 0;
+  document.getElementById("vignette").style.background = `radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,${0.85 * v}) 100%)`;
+  hemi.intensity = Number(document.getElementById("sky").value) * skyBase;
+}
+let skyBase = 0;
+
+function colourOf(c) { return new THREE.Color(c[0] / 255, c[1] / 255, c[2] / 255).convertSRGBToLinear(); }
+
+const lightsData = await (await fetch(`${sceneName}_lights.json`, { cache: "no-store" })).json();
+const shadowCasters = [];
+for (const l of lightsData.lights) {
+  const colour = colourOf(l.LightColor);
+  const position = new THREE.Vector3(...l.position);
+  const direction = new THREE.Vector3(...l.direction);
+  let light;
+  if (l.class.startsWith("Directional")) {
+    light = new THREE.DirectionalLight(colour, l.Intensity);  // lux
+    light.position.copy(position).addScaledVector(direction, -10);
+    light.target.position.copy(position);
+    light.shadow.camera.left = light.shadow.camera.bottom = -8;
+    light.shadow.camera.right = light.shadow.camera.top = 8;
+    light.shadow.camera.far = 30;
+  } else {
+    // Candelas as UE gives them; unitless point and spot lights are 1/625 candela... per unit in UE's terms
+    // (ELightUnits::Unitless: 1 unit = 1/16 lm spread over 4 pi... approximated as cd = unitless / 49.7 * 4).
+    const candela = l.IntensityUnits === 1 ? l.Intensity : l.IntensityUnits === 2 ? l.Intensity / (4 * Math.PI) : l.Intensity / 49.7 * 4;
+    const range = (typeof l.AttenuationRadius === "number" ? l.AttenuationRadius : 1000) / 100;
+    if (l.class.startsWith("Spot")) {
+      const outer = THREE.MathUtils.degToRad(l.OuterConeAngle);
+      light = new THREE.SpotLight(colour, candela, range, outer, outer > 0 ? 1 - l.InnerConeAngle / l.OuterConeAngle : 0, 2);
+      light.position.copy(position);
+      light.target.position.copy(position).add(direction);
+    } else {
+      light = new THREE.PointLight(colour, candela, range, 2);
+      light.position.copy(position);
+    }
+  }
+  light.castShadow = !!l.CastShadows;
+  light.shadow.mapSize.set(2048, 2048);
+  light.shadow.bias = -0.0005;
+  light.shadow.normalBias = 0.01;
+  if (light.castShadow) shadowCasters.push(light);
+  scene.add(light);
+  if (light.target) scene.add(light.target);
+}
+// The sky light captures the scene once (SourceType 0); with no distance fields it is an unshadowed fill. As a guess
+// at its level here: a dim even light scaled by its intensity.
+skyBase = (lightsData.sky_lights[0]?.Intensity ?? 0) * 0.15;
+post = lightsData.post_process_volumes.find(p => p.enabled && p.unbound) || lightsData.post_process_volumes[0] || null;
+if (post) {
+  // UE 5 with the extended luminance range: Min = Max Brightness in EV100; exposure = 2^bias / (1.2 * 2^EV100).
+  baseExposure = Math.pow(2, post.AutoExposureBias || 0) / (1.2 * Math.pow(2, post.AutoExposureMinBrightness));
+}
+
+const gltf = await new GLTFLoader().loadAsync(`${sceneName}.glb?${Date.now()}`);
+gltf.scene.traverse(o => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; } });
+// The materials the running game gives each section (scene.py --materials): node names end in "|key".
+let liveMaterials = null;
+try { liveMaterials = await (await fetch(`${sceneName}_materials.json`, { cache: "no-store" })).json(); } catch { }
+if (liveMaterials) {
+  const loader = new THREE.TextureLoader(), made = {}, textures = {};
+  const textureOf = file => textures[file] ??= (t => { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })(loader.load(file));
+  gltf.scene.traverse(o => {
+    if (!o.isMesh) return;
+    let node = o; while (node && !(node.name || "").includes("|")) node = node.parent;
+    const key = node ? node.name.split("|").pop() : "";
+    const m = liveMaterials[key]; if (!m) return;
+    o.material = made[key] ??= (() => {
+      const options = { side: m.two_sided ? THREE.DoubleSide : THREE.FrontSide };
+      if (m.map) options.map = textureOf(m.map);
+      const colour = new THREE.Color(1, 1, 1);
+      if (m.tint) colour.setRGB(m.tint[0], m.tint[1], m.tint[2]);
+      else if (m.colour) colour.setRGB(m.colour[0], m.colour[1], m.colour[2]);
+      options.color = colour;
+      if (m.blend === 1) { options.alphaTest = m.clip ?? 0.333; }
+      if (m.blend === 2 || m.blend === 3) { options.transparent = true; options.depthWrite = false; if (m.blend === 3) options.blending = THREE.AdditiveBlending; }
+      if (m.unlit) return new THREE.MeshBasicMaterial(options);
+      return new THREE.MeshStandardMaterial({ ...options, roughness: 0.9, metalness: 0 });
+    })();
+    if (m.unlit) { o.castShadow = false; o.receiveShadow = false; }
+  });
+}
+// ?unlit=1: the textures' own colours, no lights, to check where things are.
+if (params.get("unlit")) {
+  gltf.scene.traverse(o => { if (o.isMesh) o.material = new THREE.MeshBasicMaterial({ map: o.material.map, color: o.material.color, side: THREE.DoubleSide }); });
+  baseExposure = 1; post = null; renderer.toneMapping = THREE.NoToneMapping;
+}
+scene.add(gltf.scene);
+document.getElementById("title").textContent = `${sceneName}: ${lightsData.lights.length} lights` + (post ? `, EV100 ${post.AutoExposureMinBrightness} bias ${post.AutoExposureBias}` : "");
+
+for (const id of ["ev", "sky", "post"]) document.getElementById(id).addEventListener("input", applyPost);
+document.getElementById("shadows").addEventListener("change", e => { renderer.shadowMap.enabled = e.target.checked; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); });
+document.getElementById("seat").addEventListener("click", placeSeat);
+placeSeat();
+// ?look=x,y,z,tx,ty,tz (glTF metres): a free camera, for overviews.
+if (params.get("look")) {
+  const v = params.get("look").split(",").map(Number);
+  camera.position.set(v[0], v[1], v[2]); controls.target.set(v[3], v[4], v[5]); controls.update();
+}
+const box = new THREE.Box3().setFromObject(gltf.scene);
+console.log("bounds", JSON.stringify(box.min), JSON.stringify(box.max));
+document.getElementById("title").textContent += ` | bounds ${box.min.toArray().map(v => v.toFixed(1))} .. ${box.max.toArray().map(v => v.toFixed(1))}`;
+applyPost();
+// The camera in the game's terms: UE location (cm), yaw and pitch (degrees), horizontal FOV.
+function ueCamera() {
+  const d = new THREE.Vector3(); camera.getWorldDirection(d);
+  const yaw = THREE.MathUtils.radToDeg(Math.atan2(d.z, d.x)), pitch = THREE.MathUtils.radToDeg(Math.asin(d.y));
+  return [camera.position.x * 100, camera.position.z * 100, camera.position.y * 100, yaw, camera.userData.hfov, pitch].map(v => Math.round(v));
+}
+document.getElementById("fov").addEventListener("input", e => { camera.userData.hfov = Number(e.target.value); resize(); });
+document.getElementById("copy").addEventListener("click", async () => {
+  const c = ueCamera(); const url = `${location.origin}${location.pathname}?scene=${sceneName}&camera=${c.join(",")}`;
+  try { await navigator.clipboard.writeText(url); document.getElementById("copy").textContent = "copied"; } catch { prompt("the link", url); }
+  setTimeout(() => document.getElementById("copy").textContent = "copy a link to this view", 1500);
+});
+renderer.setAnimationLoop(() => {
+  controls.update(); renderer.render(scene, camera);
+  const c = ueCamera(); document.getElementById("where").textContent = `UE x ${c[0]} y ${c[1]} z ${c[2]} yaw ${c[3]} pitch ${c[5]} fov ${c[4]}`;
+});
+window.previewReady = true;
+</script>
+</body>
+</html>

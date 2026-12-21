@@ -1,0 +1,142 @@
+# The tutorial's script. tools/make_ui.py puts TITLE, TEXT and PRESS into the game's text; run it after a change.
+#
+# [NAME]   one tip. Delete the whole block to drop the tip. Keep the names: the game looks the tips up by them.
+# WHEN     what brings it up. Each tip comes once, the first time that happens, and the game waits until A is pressed.
+# TITLE    the note's heading.
+# TEXT     what it says. A new line here is a new line on the screen. Keep it to about 4 short lines.
+# PRESS    the button hint under the text. {A} {B} {X} {Y} {LEFT} {RIGHT} {LSTICK} {RSTICK} become the button's picture.
+# NOTE     for us only, never shown.
+
+
+[ASK]
+WHEN: the first match starts, before anything else
+TITLE: Would you like to try the tutorial?
+TEXT: First time playing? Short tips will explain the game as you go.
+PRESS: {A} Yes    {B} No, I know my stuff!
+NOTE: "No" turns every tip below off. The menu gets a "Tutorial" row to turn them back on.
+NOTE: lets move this to the "New Game" button
+
+
+[GOAL]
+WHEN: the first choice of bottles
+TITLE: Russian Roulette: Drink to Survive
+TEXT: Choose your fate from 3 glasses. Get the demon drunk enough to puke
+up a soul and you win. If you puke, you lose.
+Stake your soul with a toast!
+PRESS: {A} OK
+NOTE: takes the place of the PC's own first note (HELP_000), which would say the same thing again.
+NOTE: use the title and text from HELP_000 instead
+
+
+[BOTTLES]
+WHEN: right after GOAL
+TITLE: Hell's Liquor
+TEXT: These bottles fill this turn's shots.
+The number above a bottle is how strong it is (ABV).
+The more you drink, the more drunk you get.
+PRESS: {A} OK
+NOTE: zoom in on bottles
+
+
+[LOCKIN]
+WHEN: right after BOTTLES
+TITLE: Best Selection
+TEXT: "Lock In": play with these bottles and get the bonus shown.
+"Change": swap them for three new ones.
+The first swap each turn is free.
+PRESS: {LEFT} {RIGHT} choose    {A} confirm
+NOTE: normal pov
+
+
+[GLASS]
+WHEN: the first choice of a glass
+TITLE: Shot Selection
+TEXT: The shots are shuffled, so you can't tell which is which!
+You always pick first. The demon takes one of the other two
+at random. Then you both drink.
+PRESS: {LEFT} {RIGHT} choose    {A} drink
+
+
+[BOARD]
+WHEN: the first time the scoreboard counts up
+TITLE: Scoreboard
+TEXT: Femme is on the left, you are on the right.
+Top: how drunk you are. Bottom: your limit.
+Reach your limit and you puke!
+Push Femme 10 or more over hers for an Overkill bonus.
+PRESS: {A} OK
+
+
+[CARD]
+WHEN: the first card is drawn
+TITLE: Drunken Deception
+TEXT: You get a Drunken Deception card every turn.
+They are tricks you can use before you pick a glass.
+PRESS: {A} OK
+
+
+[USECARD]
+WHEN: the first time cards can be played
+TITLE: Trickster
+TEXT: The text under a card says what it does.
+"Required Intoxication" is how drunk you must be to use it.
+Some cards are a double-edged sword, so watch out!
+Don't want to use one? Go right to "Pick a Shot".
+PRESS: {LEFT} {RIGHT} choose    {A} use
+
+
+[BUTTONS]
+WHEN: the second choice of bottles
+TITLE: Help
+TEXT: Forgot something? Y explains what you are looking at.
+X shows your cards, or the bottles again when you pick a glass.
+You can press them any time you see them on the screen.
+PRESS: {A} OK
+
+
+[COINS]
+WHEN: the first time Change costs coins
+TITLE: Change Tax
+TEXT: Swapping again in the same turn costs coins.
+The price goes up with each swap.
+Strong, matching or House Special bottles pay more coins.
+Winning pays coins too.
+PRESS: {A} OK
+
+
+[DISCARD]
+WHEN: the first time there are too many cards in hand
+TITLE: Hand Size
+TEXT: You can only hold a few cards. Some LEVELs let you hold more.
+Choose which to throw away. You get 20 coins for each one.
+PRESS: {LEFT} {RIGHT} choose    {A} throw away
+
+
+[RULE]
+WHEN: the demon's first new rule
+TITLE: Femme's Deception
+TEXT: The demon will bring a new rule after every 3 shots she drinks.
+Read what it does. You can accept it,
+or pay a high tax to swap it for another one!
+PRESS: {LEFT} {RIGHT} choose    {A} confirm
+
+
+[WIN]
+WHEN: back in the bar after the first win
+TITLE: The Bar
+TEXT: You can walk around the bar between matches.
+Things you can use get a pink highlight when you look at them.
+Ready for the next match? Talk to the demon at the bar!
+PRESS: {LSTICK} walk    {RSTICK} look    {A} use
+
+
+[DONE]
+WHEN: right after the WIN tip is closed, so after the first win, back in the bar
+TITLE: Tutorial Complete!
+TEXT: That's the basics of it. Forgot something? 
+Press Y wherever you see a "?". To play the tutorial again, turn on "Tutorial" in the START menu!
+Good luck in your drinking!
+PRESS: {A} OK
+NOTE: the tutorial turns itself off with this one.
+NOTE: tips that haven't come up by then (RULE or DISCARD, maybe) still come later, the first time they happen.
+NOTE: want a choice here? Write it like ASK: PRESS: {A} Yes    {B} No, and say in a NOTE what each one does.

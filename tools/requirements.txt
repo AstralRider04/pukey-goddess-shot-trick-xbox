@@ -1,0 +1,8 @@
+numpy==2.5.5
+pillow==13.0.0
+scipy==1.18.1
+moderngl==5.13.0
+xatlas==0.0.11
+trimesh==5.2.5
+pymeshlab==2025.7.post1
+rtree==1.4.1

@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: MIT
+// SPDX-FileCopyrightText: 2026 PUKEY GODDESS SHOT TRICK XBOX contributors
+
+// Femme's rules (Femme's Deception, docs/battle/rules.md section 9): the gauge, the rules each story level suggests with their
+// weights and costs (DA_GameLevel_01 to _05, DA_FamSkillItem_*) and what a rule in force changes in the match's numbers.
+// No drawing and no match.hpp: drinks are the numbers of match::Drink (HELLMOUTH 0, HELLQUILA 1, WATER 2, HELLSPIRYTUS 3, ASTAQUILA 11).
+// What the PC's native code does and was not read is marked INFERRED.
+
+#pragma once
+
+#include <cstdint>
+
+namespace rules {
+
+constexpr int GAUGE_MAX = 3;  // FamRuleGaugeMax: "Femme changes the rules every 3 glasses she drinks"
+
+// DA_FamSkillItem_<id>'s SkillItemID. 10 has no text and is disabled (nothing to build); 16 (Blind Shuffle) is disabled in the
+// data and 18 (Prohibition) is in no level's pool, so those two are only listed (Item::enabled false).
+enum Id : int {
+    NONE = 0,
+    DOUBLE = 1,
+    TRIPLE = 2,
+    CHASER = 3,         // Water Chaser
+    HELLSPIRYTUS = 4,
+    SEVEN = 5,          // Inferno Seven (bIsEnabled false)
+    ASTAQUILA = 6,      // Femme's intoxication halved, Hellquila bottles become Astaquila
+    CHAOS = 7,          // Chaos Trick
+    SUDDEN_DEATH = 8,
+    FOG = 9,            // Brain Fog
+    ARMAGEDDON = 11,    // the bottles are Water and Hellspirytus only
+    LIMIT = 12,         // one random type of card usable a turn
+    DECREE = 13,        // Demon's Decree: what she drinks lowers her
+    LAST_CALL = 14,     // she is beaten only by an Overkill
+    HANGOVER = 15,      // a card in hand becomes a Bad Buzz
+    BLIND = 16,         // Blind Shuffle (bIsEnabled false)
+    BLESSING = 17,      // Femme's Blessing: the player's maximum falls unless his drink is stronger
+    PROHIBITION = 18,   // in no pool
+    TAX = 19,           // Trick Tax
+};
+enum class Category : uint8_t { BOTTLE, RULE, CARD, NONE };  // CutInCategory: which cut-in plays
+
+struct Item {
+    int m_iId;
+    Category m_Category;
+    const char *m_pszName;         // DA_LocalizeTextData_FamRule: SYS_01RUL_NN_00
+    const char *m_pszDescription;  // ... _01
+    const char *m_pszVoice;        // CS_Battle_FamRule_Suggest's lines: BATTLE_F-TRICK_<voice>_000 and _010
+    const char *m_pszIcon;         // RuleIcon_NN on the board's card (nullptr: the game's placeholder bowl)
+    bool m_bEnabled;               // bIsEnabled
+    int m_iSpecialsNeeded;         // RequiredUnlockedSpecialDrinkCount
+    int m_iFamPercent;             // RequiredFamAlcoholPercent: her intoxication at least this percent of her maximum (Astaquila: 50)
+};
+const Item *Find(int iId);
+
+// One rule or a pair of them (level 2's FamSkillCombos), with what changing it costs.
+struct Suggestion {
+    int m_iRule = NONE;
+    int m_iPartner = NONE;
+    int m_iCost = 0;
+};
+bool operator==(const Suggestion &a, const Suggestion &b);
+
+// What is in force and the gauge. A rule stays until another is accepted or the match ends [INFERRED: the widget reads one
+// CurrentFamSkill the whole match and nothing in the data gives a duration].
+struct State {
+    int m_iRule = NONE;
+    int m_iPartner = NONE;
+    int m_iCarry = 0;  // glasses over the gauge's maximum, added into the next fill (OnBartenderDrinkedForFamRuleGauge's +0x634)
+    bool Has(int iId) const { return m_iRule == iId || m_iPartner == iId; }
+    bool Any() const { return m_iRule != NONE; }
+};
+
+// ---- Choosing -------------------------------------------------------------------------------------------------------
+
+// SelectRandomFamSkillItem for the story level (1 to 5): a weighted pick from the level's items that are enabled, whose
+// unlocked specials and her RequiredFamAlcoholPercent are met (`famPercent`: her intoxication in percent of her maximum); from
+// level 2 on, FamSkillComboBaseChance of the time (0.4, 0.7, 1.0) a weighted combo instead [INFERRED: the native code could
+// not be read in IDA]. A weight scaled FamAlcoholHalfDouble counts double from half her maximum on [INFERRED from the name].
+// The rule in force (and `not`, the one just refused) are left out while another is left.
+// strong (match::Strong): HardModifiers lets Astaquila come whatever her intoxication, and doubles the weight of the combos
+// with it.
+Suggestion Pick(int iLevel, bool bStrong, int iUnlockedSpecials, int iFamPercent, const State &inForce, const Suggestion &Not, uint32_t &u32Random);
+// The rules a level can suggest, for the host check: weight of each, 0 for one not available.
+float Weight(int iLevel, int iId, int iUnlockedSpecials, int iFamPercent = 0);
+// A pair's change cost: the listed one, else 0.7 x the sum of its rules' (all the listed pairs of levels 2 to 4 but Sudden Death +
+// Chaos Trick, which is 210, agree: the random pair's cost is taken the same [INFERRED]).
+int PairCost(int iLevel, int iRule, int iPartner);
+// A rule's own change cost at a level (the pool's ChangeCost, 0 if it is not in the pool).
+int ChangeCost(int iLevel, int iId);
+
+// MarkFamRuleSuggestSeen: true the first time she ever suggests (her extra line, BATTLE_F-TRICK_FIRST_000). The PC keeps it in
+// PlayerProgress; here it is in the save (save.cpp: FamSuggested, a New Game clears it).
+bool MarkSuggestSeen();
+bool SuggestSeen();
+void SetSuggestSeen(bool bSeen);
+
+// ---- The gauge --------------------------------------------------------------------------------------------------------
+
+// OnBartenderDrinkedForFamRuleGauge: gauge + carry + glasses x GaugeMultiplier, the gauge capped at GAUGE_MAX and the rest
+// kept as carry. Returns the new gauge.
+int FillGauge(State &state, int iGauge, int iGlasses);
+// ResetFamRuleGauge: the gauge back to 0, the carry kept [INFERRED].
+bool GaugeFull(int iGauge);
+
+// ---- What a rule in force changes -------------------------------------------------------------------------------------
+
+int GaugeMultiplier(const State &state);  // Double 2, Triple 3 (a Triple fills the gauge with one glass: "will trigger next turn")
+int CoinMultiplier(const State &state);   // Double / Triple (MultiplyCostCoin): coins earned and spent x2 / x3
+// A glass's ABV: Double and Triple multiply every drink's, except Water's (bIgnorePerGlassAlcoholEffects). `ignores` is that flag.
+int GlassAbv(const State &state, int iAbv, bool bIgnores);
+// What a bottle drawn as `drink` becomes under the rules in force (BottleTransform, Rate in percent): rolls from `random`.
+int TransformBottle(const State &state, int iDrink, bool bStrong, uint32_t &u32Random);
+// The bottle options Sudden Death leaves: drinks of ABV 5 and up. Returns true if the rule limits the draw to the strong.
+bool OnlyStrong(const State &state);
+// Demon's Decree: what she drinks is taken off her instead of added (her glass's value x -1).
+bool FemmeDrinkReduces(const State &state);
+// Last Call (OverkillOnlyFinish): she busts only at this much over her maximum (OverkillAlcoholMargin); short of that, reaching her
+// maximum sets her back to maximum - LAST_CALL_BACK. Returns false without the rule.
+bool LastCall(const State &state);
+constexpr int OVERKILL_MARGIN = 10, LAST_CALL_BACK = 6;
+// Femme's Blessing (PlayerMaxDownUnlessStronger): after a cheer in which the player's drink was not stronger than hers, his
+// maximum falls by this [INFERRED: when and how often it is applied; the text only says "unless you drink alcohol stronger"].
+constexpr int BLESSING_DROP = 10;
+bool Blessing(const State &state);
+// Limit (LockRandomTrickType): a turn's cards are all of one random type. Hangover: one card of the hand becomes a Bad Buzz.
+// Astaquila: her intoxication is halved when it is accepted.
+bool LimitsTricks(const State &state);
+bool Hangs(const State &state);
+bool HalvesFemme(const State &state);
+// Brain Fog: the intoxication every trick card asks for rises by this.
+int TrickRequiredExtra(const State &state);
+// Trick Tax: the coins each use of a card costs.
+int TrickCoinCost(const State &state);
+// Chaos Trick: turns every card of the hand into a random one at once when accepted.
+bool ChangesAllTricks(const State &state);
+
+} // namespace rules
