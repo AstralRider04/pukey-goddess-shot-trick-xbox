@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: MIT
+     SPDX-FileCopyrightText: 2026 PUKEY GODDESS SHOT TRICK XBOX contributors -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Baked bar</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 13px system-ui, sans-serif; color: #ddd; }
+  #help { position: fixed; left: 12px; bottom: 12px; background: rgba(0,0,0,.6); padding: 8px 10px; border-radius: 6px; line-height: 1.5; }
+  #status { position: fixed; left: 12px; top: 12px; background: rgba(0,0,0,.6); padding: 6px 10px; border-radius: 6px; }
+  label { display: block; }
+</style>
+</head>
+<body>
+<div id="status">Loading…</div>
+<div id="help">
+  Click to look around (Esc to let go) · WASD to walk · Q/E down/up · Shift faster<br>
+  <label><input type="checkbox" id="lm" checked> baked lighting (off: colour textures alone)</label>
+  <label><input type="checkbox" id="only"> lighting alone</label>
+</div>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+
+// The baked scene draws colour texture x lightmap x 2 in display values, as the console's combiners will: no lights,
+// no colour management, no tone mapping.
+const params = new URLSearchParams(location.search);
+const scene = new THREE.Scene();
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// UE's horizontal 90 degrees FOV as three's vertical one.
+const vfov = (h) => THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(h) / 2) / (innerWidth / innerHeight)));
+const camera = new THREE.PerspectiveCamera(vfov(90), innerWidth / innerHeight, 0.02, 100);
+// The player's seat at the table, in UE (cm, Z up) -> glTF (m, Y up): (x, z, y) / 100; UE yaw turns about -Y here.
+const ue = (params.get("camera") || "0.0071,-1.2909,186.1176,-89.685,0").split(",").map(Number);
+camera.position.set(ue[0] / 100, ue[2] / 100, ue[1] / 100);
+camera.rotation.order = "YXZ";
+camera.rotation.y = -THREE.MathUtils.degToRad(ue[3]) - Math.PI / 2;
+camera.rotation.x = THREE.MathUtils.degToRad(ue[4] || 0);
+
+const uniforms = { useLightmap: { value: 1 }, lightOnly: { value: 0 } };
+const vertexShader = `
+  attribute vec2 uv1;
+  varying vec2 vUv; varying vec2 vLm;
+  void main() { vUv = uv; vLm = uv1; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+const fragmentShader = `
+  uniform sampler2D map, lightmap; uniform bool hasMap, masked; uniform float clip; uniform vec3 colour;
+  uniform float useLightmap, lightOnly;
+  varying vec2 vUv; varying vec2 vLm;
+  void main() {
+    vec4 albedo = hasMap ? texture2D(map, vUv) : vec4(colour, 1.0);
+    if (masked && albedo.a < clip) discard;
+    vec3 light = mix(vec3(1.0), texture2D(lightmap, vLm).rgb * 2.0, useLightmap);
+    gl_FragColor = vec4(mix(albedo.rgb, vec3(0.5), lightOnly) * light, 1.0);
+  }`;
+
+const status = document.getElementById("status");
+const scenePath = params.get("scene") || "baked.glb";
+new GLTFLoader().load(scenePath + "?t=" + Date.now(), (gltf) => {
+  const lightmaps = gltf.parser.json.extras.lightmaps.map((uri) => {
+    const t = new THREE.TextureLoader().load(uri + "?t=" + Date.now());
+    t.colorSpace = THREE.NoColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+    return t;
+  });
+  gltf.scene.traverse((o) => {
+    if (!o.isMesh) return;
+    const source = o.material, extras = source.userData || {};
+    const map = source.map || null;
+    if (map) { map.colorSpace = THREE.NoColorSpace; map.anisotropy = 8; map.needsUpdate = true; }
+    o.material = new THREE.ShaderMaterial({
+      uniforms: { map: { value: map }, lightmap: { value: lightmaps[extras.page || 0] }, hasMap: { value: !!map }, masked: { value: !!extras.masked },
+                  clip: { value: extras.clip || 0.333 }, colour: { value: new THREE.Color(...(extras.colour || [1, 1, 1])) },
+                  useLightmap: uniforms.useLightmap, lightOnly: uniforms.lightOnly },
+      vertexShader, fragmentShader, side: extras.two_sided ? THREE.DoubleSide : THREE.FrontSide });
+  });
+  scene.add(gltf.scene);
+  status.textContent = "Baked from the game's own frames";
+}, (e) => { status.textContent = `Loading… ${(e.loaded / 1e6).toFixed(0)} MB`; }, (err) => { status.textContent = "Failed: " + err; });
+
+document.getElementById("lm").onchange = (e) => uniforms.useLightmap.value = e.target.checked ? 1 : 0;
+document.getElementById("only").onchange = (e) => uniforms.lightOnly.value = e.target.checked ? 1 : 0;
+
+const controls = new PointerLockControls(camera, document.body);
+renderer.domElement.addEventListener("click", () => controls.lock());
+const keys = {};
+addEventListener("keydown", (e) => keys[e.code] = true);
+addEventListener("keyup", (e) => keys[e.code] = false);
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight; camera.fov = vfov(90); camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1), speed = (keys.ShiftLeft ? 4 : 1.4) * dt;
+  if (keys.KeyW) controls.moveForward(speed);
+  if (keys.KeyS) controls.moveForward(-speed);
+  if (keys.KeyD) controls.moveRight(speed);
+  if (keys.KeyA) controls.moveRight(-speed);
+  if (keys.KeyE) camera.position.y += speed;
+  if (keys.KeyQ) camera.position.y -= speed;
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+# Everything made from the game's files, never committed
+assets/
+build/
+*.usmap
+tools/.dotnet/
+tools/exporter/bin/
+tools/exporter/obj/
+tools/.venv/
+__pycache__/
+tools/lmpack.bin
+
+# Notes of the work, kept on the PC only
+notes/
