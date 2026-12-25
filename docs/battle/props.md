@@ -92,6 +92,9 @@ already playing it first snaps to start + 180. `ToBack()` calls Rotate when IsFr
 (`OnBeginCursorOverDrink`, bc 3602) sets WB_MainGame_Board_Drink on the back and turns to the back; ending the hover turns back (bc 3800); a hovered
 BP_Glass with `bIsOpenedToPlayer` does the same (bc 5565 to 5807). `Start Watch Drink Focus` (bc 3460) and `Start Watch Glass Focus` (bc 5451) collect
 the BP_Drink_C / BP_Glass_C actors and bind their cursor events; `End Watch Glass Focus` (bc 5822) clears them and calls ToFront.
+The back widget never sets `TextBlock_Plus`, so it always shows its designer text "+5"; its `Points` array is empty, so the TP pips show nothing.
+Ours: `UpdateBoardTurn`, `BoardMeshYaw` and `DrawBoardBack` in battle.cpp, for the glasses in the player's pick. The bottles' hover needs a mouse
+on the PC (a pad picks the hands there), so it is not made.
 
 ### Shake
 

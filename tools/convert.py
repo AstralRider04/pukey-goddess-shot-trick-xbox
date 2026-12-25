@@ -56,7 +56,7 @@ FILMS = [
     (["--whole", "--sound"], ["opening=T_PRERENDER_OP_EN"]),
     (["--wide", "--rate", "30"], ["pukey=T_PRERENDER_PUKEY", "painful=T_PRERENDER_PAINFUL", "memories=T_PRERENDER_PUKEY_CORRIDO", "corridor=T_PRERENDER_CORRIDO"]),
     (["--wide", "--over", os.path.join(FILM, "T_EVENT_030_025.png")], ["paper=T_EVENT_030_030", "souls=T_PLAYER_BLOODVOMIT_A"]),
-    (["--rate", "30"], KEYS), (["--wide", "--rate", "30"], KEYS),
+    (["--keyed", "--rate", "30"], KEYS), (["--keyed", "--wide", "--rate", "30"], KEYS),
 ]
 AREAS = ["bar", "corridor", "femme", "stairs", "restroom"]
 

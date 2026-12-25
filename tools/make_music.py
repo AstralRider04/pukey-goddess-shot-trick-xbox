@@ -96,6 +96,8 @@ SE_NAMES += ["LEVEL4_OVERKILL_PUKE_SE", "OpenMenu"]
 SE_NAMES += ["EVE_090_020_SE_", "EVE_090_030_SE_BLACK"]
 # The settings and the in-game menu.
 SE_NAMES += ["MoveSlider", "SwitchTab", "Opendialog"]
+# BP_Board's Rotate: the scoreboard turning to a known glass's drink and back.
+SE_NAMES += ["RotateBoard"]
 VOICE_NAMES += ["SYS_SETTINGS_", "SYS_EXIT_"]
 # One Drink, One Chat after level 1 and in the challenge, and her first words on the bottles there.
 VOICE_NAMES += ["BAR_TALK_PHASE010_", "BAR_TALK_PHASE020_", "BAR_TALK_PHASE030_", "BAR_TALK_CHALLENGE_", "BATTLE_BOTTLE_PHASE000_4"]

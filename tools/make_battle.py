@@ -514,6 +514,8 @@ def hud(entries):
     add("divider", find("Bacchus_GUI_09_BOARDlayout_02_shikiri"), (10, 335), "board face divider; TEXTURE IS TURNED 90 DEGREES (256 x 16): draw it upright with the UVs turned",
         tex=(256, 16), rotate=True)
     add("underline", find("Bacchus_GUI_09_BOARDlayout_02_line_Dup_0"), (143.5, 17), "board face score underline", tex=(64, 8))
+    add("lineabv", find("line_alcohol"), (654, 36), "WB_MainGame_Board_Drink Image_Line0 on the board's back: stretched across its box, drawn turned 180 degrees",
+        tex=(256, 32))
     # The hand choice's 2-line labels (Change with its cost; the 1-line ones are in event.pkl: obiL obiR obiLf obiRf).
     choice = os.path.join(TEX, "choice")
     for name, file in (("obiL2", "Bacchus_GUI_06_HandUI_OK-Cancel-01_normal_Hand_normal_obi_2W_Dup_0"),

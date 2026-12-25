@@ -22,6 +22,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "system/audio.hpp"
@@ -119,6 +120,12 @@ constexpr float EYE_RADIUS[3] = {0.0085f, 0.0085f, 0.008f}, EYE_DELAY[3] = {0.1f
 constexpr int EYE_GAUGE = 3;  // FamRuleGaugeMax
 static_assert(EYE_GAUGE == rules::GAUGE_MAX, "the head has one eye for each glass of the gauge");
 constexpr float FACE_AT[3] = {0.0f, 0.05f, 0.045f}, FACE_UNIT = 0.384f / 512.0f;
+// BP_Board's Rotate: BoardMesh's yaw + 180 in 0.25 s (CurveFloat_2, cubic with flat ends), its back widget (WB_MainGame_Board_Back,
+// drawn at its desired size, scale 0.046875) at (0, -2, 0) facing away; WB_MainGame_Board_Drink inside it is 664 x 604.
+constexpr float TURN_SECONDS = 0.25f, BACK_AT[3] = {0.0f, 0.0f, -0.02f}, BACK_UNIT = 0.00046875f;
+constexpr float BACK_WIDTH = 664, BACK_HEIGHT = 604, BACK_BOTTLE = 440, BACK_LINE_HEIGHT = 36, BACK_LINE_PADDING = 5;
+constexpr float BACK_NAME_SIZE = 84, BACK_PLUS_SIZE = 90;  // Font_Main 63 and 67.5 (points x 4/3)
+constexpr Colour BACK_NAME_COLOUR = {1, 1, 0.83077f, 1}, BACK_PLUS_COLOUR = {0, 1, 0.304987f, 1};
 
 // Femme's plane (BP_BT0000): centre (0, 1.70, -2.00); the movie plane 2.816 x 1.584 m, the flipbooks' 2.88 x 1.62 m.
 constexpr float FEMME_CENTRE[3] = {0.0f, 1.70f, -2.0f};
@@ -648,6 +655,11 @@ struct Scoreboard {
     float m_flFrom = 0, m_flTo = 0;  // 0 hidden, 1 shown
     float m_flMovedAt = LONG_AGO;
     bool m_bFacesCamera = false;
+    bool m_bFront = true;              // BP_Board's IsFront
+    std::optional<float> m_TurnStart;  // the mesh's yaw as its last turn began (none: never turned)
+    float m_flTurnedAt = LONG_AGO;
+    std::optional<int> m_BackGlass;    // the open glass in focus whose drink the back shows
+    match::Drink m_BackDrink = match::Drink::HELLMOUTH;
     float m_flShakenAt = LONG_AGO;
     std::optional<float> m_TiltedAt;  // an overkill knocks it askew
     bool m_aEyeLit[3] = {false, false, false};
@@ -976,6 +988,46 @@ void ShowBoard(Battle &b, float flTo, float flSeconds = BOARD_SHOW)
     b.m_Board.m_flFrom = flSeconds <= 0 ? flTo : BoardShown(b);
     b.m_Board.m_flTo = flTo;
     b.m_Board.m_flMovedAt = flSeconds <= 0 ? LONG_AGO : b.m_flClock;
+}
+
+// The board mesh's own yaw (degrees, UE's way round), on top of the actor's.
+float BoardMeshYaw(const Battle &b)
+{
+    if (!b.m_Board.m_TurnStart)
+        return 0;
+    float t = std::clamp((b.m_flClock - b.m_Board.m_flTurnedAt) / TURN_SECONDS, 0.0f, 1.0f);
+    return *b.m_Board.m_TurnStart + 180 * t * t * (3 - 2 * t);
+}
+
+// BP_Board's Rotate: half a turn from where the last one ends (a turn still going is cut to its end), with RotateBoard.
+void TurnBoard(Battle &b)
+{
+    b.m_Board.m_TurnStart = b.m_Board.m_TurnStart ? *b.m_Board.m_TurnStart + 180 : 0;
+    b.m_Board.m_flTurnedAt = b.m_flClock;
+    b.m_Board.m_bFront = !b.m_Board.m_bFront;
+    audio::PlaySound("RotateBoard");
+}
+
+bool GlassFocused(const Battle &b, int i);
+
+// Start Watch Glass Focus in the player's pick: a glass opened to the player (bIsOpenedToPlayer) puts its drink on the back
+// (Change DrinkData) and turns the board to it when the focus comes to it, and back to the front when the focus leaves it.
+void UpdateBoardTurn(Battle &b)
+{
+    std::optional<int> focused;
+    for (int i = 0; i < 3; i++)
+        if (b.m_Phase == Phase::PICK && GlassFocused(b, i) && b.m_aGlasses[i].m_bOpen)
+            focused = i;
+    if (focused == b.m_Board.m_BackGlass)
+        return;
+    if (b.m_Board.m_BackGlass && !b.m_Board.m_bFront)
+        TurnBoard(b);  // the focus left it: ToFront
+    b.m_Board.m_BackGlass = focused;
+    if (focused) {
+        b.m_Board.m_BackDrink = b.m_aGlasses[*focused].m_Drink;
+        if (b.m_Board.m_bFront)
+            TurnBoard(b);  // ToBack
+    }
 }
 
 float Fill(const Battle &b, int iWho)
@@ -3334,7 +3386,7 @@ Battle *StartBattle(const Ui &ui, const EventPack &events, int iRound, int iCoin
     for (const char *pszName : {"plate", "obiwhite", "bonus", "bonusobi", "coin", "handcoin", "moneyobi", "digminus", "dig0", "dig1", "dig2", "num00", "num01", "num02",
                              "num03", "num04", "num05", "num06", "num07", "num08", "num09", "num10", "num11", "num12", "num13",
                              "num14", "num15", "num16", "num17", "num18", "num19", "num20", "num21", "num22", "num23",
-                             "dig3", "dig4", "dig5", "dig6", "dig7", "dig8", "dig9", "divider", "underline", "pwait0",
+                             "dig3", "dig4", "dig5", "dig6", "dig7", "dig8", "dig9", "divider", "underline", "lineabv", "pwait0",
                              "bottle_hellmouth", "bottle_hellquila", "bottle_water", "bottle_hellspirytus", "rule01", "ricon01",
                              "ricon02", "ricon03", "ricon05", "ricon06", "ricon08", "ricon09", "ricon_bowl", "cardback", "cardcheck",
                              "cardobi", "cardline", "circle", "circlelight", "glow11", "glow12", "glow13", "glow14", "glow15", "glow16", "glow17", "glow18", "glow19",
@@ -3369,7 +3421,7 @@ Battle *StartBattle(const Ui &ui, const EventPack &events, int iRound, int iCoin
     for (int i = 1; i <= 9; i++)
         for (const char *pszWay : {"Up", "Down"})
             audio::Preload(("Baccuhs_Number" + std::string(pszWay) + "_" + std::to_string(i)).c_str());
-    for (const char *pszName : {"ClickButton", "FocusHand", "FocusGlass", "SelectGlass", "PutGlass", "Drinking", "BottleChange", "OpenInfoPanel", "TrickCardError", "Framein"})
+    for (const char *pszName : {"ClickButton", "FocusHand", "FocusGlass", "SelectGlass", "PutGlass", "Drinking", "BottleChange", "OpenInfoPanel", "TrickCardError", "Framein", "RotateBoard"})
         audio::Preload(pszName);
     if (bHeadStart) {
         // One Drink, One Chat's reservation (@UseBarDrink, CS_Battle_Start's @ApplyBattleStartBonus): both start at 1.
@@ -3681,6 +3733,7 @@ BattleEnd UpdateBattle(Battle &b, const BattleInput &input, float flSeconds)
         glass.m_flCircle = bGone ? 0 : std::clamp(glass.m_flCircle + (glass.m_bOpen ? flSeconds / CIRCLE_IN : -flSeconds / CIRCLE_OUT), 0.0f, 1.0f);
         glass.m_flTurned = glass.m_flCircle > 0 ? glass.m_flTurned + flSeconds : 0;
     }
+    UpdateBoardTurn(b);
     for (int i = 0; i < b.m_M.m_iHandCount; i++)
         LoadCardPicture(b, b.m_M.m_Hand[static_cast<size_t>(i)]);
     for (int i = 0; i < b.m_M.m_iBuffCount; i++)
@@ -4708,6 +4761,22 @@ void BoardMatrix(const Battle &b, const float *pflViewProjection, float *pflOut)
         float t = std::clamp((b.m_flClock - *b.m_Board.m_TiltedAt) / 0.18f, 0.0f, 1.0f), flLeft = 1 - t;
         RotateZ(pflOut, -15 * (1 - flLeft * flLeft * flLeft + 0.25f * t * std::sin(static_cast<float>(M_PI) * t)));
     }
+    RotateY(pflOut, -BoardMeshYaw(b));
+}
+
+// True when what a matrix puts in the plane z = 0 (x right, y down) shows its front: then it is not drawn mirrored.
+bool FacesCamera(const float *m)
+{
+    auto at = [m](float x, float y, float &flOutX, float &flOutY) {
+        float w = m[3] * x + m[7] * y + m[15];
+        flOutX = (m[0] * x + m[4] * y + m[12]) / w;
+        flOutY = (m[1] * x + m[5] * y + m[13]) / w;
+    };
+    float x0, y0, x1, y1, x2, y2;
+    at(0, 0, x0, y0);
+    at(1, 0, x1, y1);
+    at(0, 1, x2, y2);
+    return (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0) < 0;
 }
 
 void DrawBoardFace(const Battle &b, const float *pflBoardMatrix)
@@ -4718,6 +4787,8 @@ void DrawBoardFace(const Battle &b, const float *pflBoardMatrix)
     std::memcpy(m, pflBoardMatrix, sizeof(m));
     Translate(m, FACE_AT[0], FACE_AT[1], FACE_AT[2]);
     Scale(m, FACE_UNIT, -FACE_UNIT, FACE_UNIT);
+    if (!FacesCamera(m))
+        return;
     glMatrixMode(GL_PROJECTION);
     glLoadMatrixf(m);
     glMatrixMode(GL_MODELVIEW);
@@ -4767,6 +4838,63 @@ void DrawBoardFace(const Battle &b, const float *pflBoardMatrix)
         if (const EventPicture *pLine = Picture(b, "underline"))
             DrawTexture(pLine->m_Texture, flCx - 71.75f, 32, 143.5f, 17, 1, 1);
         text(pScore, std::to_string(aMaxima[iWho]), 125, 90);
+    }
+    glEnable(GL_DEPTH_TEST);
+    glDisable(GL_BLEND);
+}
+
+// WB_MainGame_Board_Drink on the back, its 664 x 604 box about the widget's middle: the drink's bottle (440 x 440) at the
+// top, line_alcohol under it (turned 180 degrees, stretched across the box less 5 each side), then the drink's name and
+// the green "+5" side by side, in the middle. The "+5" is the widget's own text: nothing on the PC changes it.
+void DrawBoardBack(const Battle &b, const float *pflBoardMatrix)
+{
+    if (!b.m_Board.m_TurnStart)
+        return;
+    float m[16];
+    std::memcpy(m, pflBoardMatrix, sizeof(m));
+    Translate(m, BACK_AT[0], BACK_AT[1], BACK_AT[2]);
+    Scale(m, -BACK_UNIT, -BACK_UNIT, BACK_UNIT);
+    if (!FacesCamera(m))
+        return;
+    glMatrixMode(GL_PROJECTION);
+    glLoadMatrixf(m);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glDisable(GL_ALPHA_TEST);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_TEXTURE_2D);
+    const match::DrinkInfo &info = match::Info(b.m_Board.m_BackDrink);
+    float flTop = -BACK_HEIGHT / 2;
+    if (const EventPicture *pBottle = Picture(b, info.m_pszPicture))
+        DrawTexture(pBottle->m_Texture, -BACK_BOTTLE / 2, flTop, BACK_BOTTLE, BACK_BOTTLE, 1, 1);
+    flTop += BACK_BOTTLE;
+    if (const EventPicture *pLine = Picture(b, "lineabv")) {
+        float flLeft = -BACK_WIDTH / 2 + BACK_LINE_PADDING, flRight = BACK_WIDTH / 2 - BACK_LINE_PADDING, flBottom = flTop + BACK_LINE_HEIGHT;
+        glBindTexture(GL_TEXTURE_2D, pLine->m_Texture);
+        glColor4f(1, 1, 1, 1);
+        glBegin(GL_QUADS);
+        glTexCoord2f(1, 1); glVertex2f(flLeft, flTop);
+        glTexCoord2f(0, 1); glVertex2f(flRight, flTop);
+        glTexCoord2f(0, 0); glVertex2f(flRight, flBottom);
+        glTexCoord2f(1, 0); glVertex2f(flLeft, flBottom);
+        glEnd();
+    }
+    flTop += BACK_LINE_HEIGHT;
+    if (const UiFont *pFont = FindFont(b.m_Ui, "main36plain")) {
+        std::string name = Text(b.m_Ui, info.m_pszNameKey), plus = "+5";
+        float flNameScale = BACK_NAME_SIZE / pFont->m_flPixels, flPlusScale = BACK_PLUS_SIZE / pFont->m_flPixels;
+        float flTall = pFont->m_flAscent - pFont->m_flDescent, flRow = flTall * std::max(flNameScale, flPlusScale);
+        float x = -(MeasureText(*pFont, name) * flNameScale + MeasureText(*pFont, plus) * flPlusScale) / 2;
+        for (auto [pszWord, flScale, colour] : {std::tuple{name.c_str(), flNameScale, BACK_NAME_COLOUR}, std::tuple{plus.c_str(), flPlusScale, BACK_PLUS_COLOUR}}) {
+            glPushMatrix();
+            glTranslatef(x, flTop + (flRow - flTall * flScale) / 2 + pFont->m_flAscent * flScale, 0);
+            glScalef(flScale, flScale, 1);
+            DrawText(*pFont, pszWord, 0, 0, Align::LEFT, colour);
+            glPopMatrix();
+            x += MeasureText(*pFont, pszWord) * flScale;
+        }
     }
     glEnable(GL_DEPTH_TEST);
     glDisable(GL_BLEND);
@@ -4971,6 +5099,7 @@ void DrawBoard(const Battle &b, const float *pflViewProjection)
     DrawVials(b);
     DrawEyes(b);
     DrawBoardFace(b, m);
+    DrawBoardBack(b, m);
     DrawBoardRule(b, m);
 }
 

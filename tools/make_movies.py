@@ -24,7 +24,7 @@ track (the title's, the door's and the stairs' films play on its clock).
         memories=.../T_PRERENDER_PUKEY_CORRIDO.mp4 corridor=.../T_PRERENDER_CORRIDO.mp4
     make_movies.py --ffmpeg ffmpeg.exe --out title/data/movies --wide --over T_EVENT_030_025.png paper=.../T_EVENT_030_030.mp4
         souls=.../T_PLAYER_BLOODVOMIT_A.mp4
-    make_movies.py --ffmpeg ffmpeg.exe --out title/data/movies [--wide] --rate 30 crime=.../T_PRERENDER_CRIME.mp4 punishment=.../T_PRERENDER_PUNISHMENT.mp4
+    make_movies.py --ffmpeg ffmpeg.exe --out title/data/movies --keyed [--wide] --rate 30 crime=.../T_PRERENDER_CRIME.mp4 punishment=.../T_PRERENDER_PUNISHMENT.mp4
 """
 import argparse
 import pathlib
