@@ -323,7 +323,20 @@ int main()
         m.m_iPlayerGlass = 1;
         m.m_Player.m_iIntoxication = 4;
         m.m_Glasses = {match::Drink::HELLMOUTH, match::Drink::HELLMOUTH, match::Drink::HELLMOUTH};
-        CHECK(match::DrinkGlasses(m) == match::Outcome::FEMME_WINS && m.m_Player.m_iMax == 1);  // 10 - 10, at least 1: he busts at 5
+        CHECK(match::DrinkGlasses(m) == match::Outcome::FEMME_WINS && m.m_Player.m_iMax == 0);  // 10 - 10, at least 0 (0x144deb260): he busts
+    }
+    {
+        // DrawCard's bEndsFamSkillOnBegin: the rule (and a pair's partner) ends after one turn, Limit's lock with it; the carry stays.
+        match::Match m;
+        match::SetLevel(3);
+        match::Start(m, 0, 21);
+        match::AddTrick(m, match::Trick::CHECK);
+        match::ApplyRule(m, Suggestion{LIMIT, TRIPLE, 300});
+        m.m_Rule.m_iCarry = 2;
+        CHECK(m.m_Rule.Any() && m.m_iLimitType >= 0);
+        match::EndRule(m);
+        CHECK(!m.m_Rule.Any() && m.m_Rule.m_iPartner == NONE && m.m_iLimitType == -1 && m.m_Rule.m_iCarry == 2);
+        CHECK(rules::GlassAbv(m.m_Rule, 5, false) == 5);  // Triple's x3 gone
     }
     {
         // Limit: one card type a turn; Hangover: a card becomes a Bad Buzz in the buff row.

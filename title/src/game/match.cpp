@@ -435,7 +435,7 @@ Outcome DrinkGlasses(Match &match)
     int iGain = PlayerGain(match);
     // Femme's Blessing (PlayerMaxDownUnlessStronger): his drink not stronger than hers, his maximum falls before his glasses count.
     if (rules::Blessing(match.m_Rule) && iGain <= FemmeDrunk(match))
-        match.m_Player.m_iMax = std::max(1, match.m_Player.m_iMax - rules::BLESSING_DROP);
+        match.m_Player.m_iMax = std::max(0, match.m_Player.m_iMax - rules::BLESSING_DROP);
     int iBefore = match.m_Player.m_iIntoxication;
     Drinks(match.m_Player, iGain);
     match.m_iDrunk += std::max(0, iGain);
@@ -821,6 +821,13 @@ void PickLimit(Match &match)
         return;
     // Limit (LockRandomTrickType): one of the types the hand holds, at random [INFERRED: chosen from the hand, once a turn].
     match.m_iLimitType = static_cast<int>(match.m_Hand[static_cast<size_t>(Below(match, match.m_iHandCount))]);
+}
+
+void EndRule(Match &match)
+{
+    match.m_Rule.m_iRule = rules::NONE;
+    match.m_Rule.m_iPartner = rules::NONE;
+    PickLimit(match);
 }
 
 bool GaugeFull(const Match &match) { return rules::GaugeFull(match.m_iFemmeGlasses); }

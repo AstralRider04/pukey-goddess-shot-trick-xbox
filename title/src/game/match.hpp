@@ -218,6 +218,8 @@ rules::Suggestion SuggestRule(Match &match, const rules::Suggestion &refused);
 void ApplyRule(Match &match, const rules::Suggestion &suggestion);
 // Limit: chooses this turn's one card type from the hand (NextTurn and ApplyRule do it).
 void PickLimit(Match &match);
+// DrawCard's bEndsFamSkillOnBegin: the rule in force ends (the gauge's carry stays).
+void EndRule(Match &match);
 // The gauge is full: she suggests (IsFamRuleGaugeFull).
 bool GaugeFull(const Match &match);
 // ResetFamRuleGauge, after Accept (the carry stays).

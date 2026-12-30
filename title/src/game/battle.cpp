@@ -963,7 +963,7 @@ void JumpFill(Battle &b, int iWho)
 {
     const match::Drinker &drinker = iWho == 0 ? b.m_M.m_Femme : b.m_M.m_Player;
     BoardSide &side = b.m_Board.m_aSides[iWho];
-    side.m_flFillFrom = side.m_flFillTo = static_cast<float>(drinker.m_iIntoxication) / static_cast<float>(drinker.m_iMax);
+    side.m_flFillFrom = side.m_flFillTo = drinker.m_iMax > 0 ? static_cast<float>(drinker.m_iIntoxication) / static_cast<float>(drinker.m_iMax) : 0;
     side.m_iScore = side.m_iScoreTo = drinker.m_iIntoxication;
 }
 void SetFill(Battle &b, int iWho, const match::Drinker &drinker)
@@ -3960,8 +3960,12 @@ BattleEnd UpdateBattle(Battle &b, const BattleInput &input, float flSeconds)
             b.m_aGlasses[*b.m_Picking.m_Leftover].m_bOpen = true;  // OpenToPlayer: the drink left over shown
             b.m_aGlasses[*b.m_Picking.m_Leftover].m_flX = 0;
         }
-        if (At(b, CENTRE_MOVE + DRAW_CARD))
+        if (At(b, CENTRE_MOVE + DRAW_CARD)) {
+            if (b.m_M.m_Rule.Any())
+                std::printf("battle: rule %d (+ %d) ends\n", b.m_M.m_Rule.m_iRule, b.m_M.m_Rule.m_iPartner);
+            match::EndRule(b.m_M);
             Go(b, Phase::DRAW);  // DrawCard: a card for each glass the player drank
+        }
         break;
     case Phase::TRICK:
         UpdateTrick(b, in);

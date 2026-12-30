@@ -60,8 +60,8 @@ struct Suggestion {
 };
 bool operator==(const Suggestion &a, const Suggestion &b);
 
-// What is in force and the gauge. A rule stays until another is accepted or the match ends [INFERRED: the widget reads one
-// CurrentFamSkill the whole match and nothing in the data gives a duration].
+// What is in force and the gauge. A rule lasts one turn: GA_MainGameState_DrawCard has bEndsFamSkillOnBegin, so it ends as the
+// turn's card draw begins, just before SuggestChangeRules can offer the next one.
 struct State {
     int m_iRule = NONE;
     int m_iPartner = NONE;
@@ -118,8 +118,9 @@ bool FemmeDrinkReduces(const State &state);
 // maximum sets her back to maximum - LAST_CALL_BACK. Returns false without the rule.
 bool LastCall(const State &state);
 constexpr int OVERKILL_MARGIN = 10, LAST_CALL_BACK = 6;
-// Femme's Blessing (PlayerMaxDownUnlessStronger): after a cheer in which the player's drink was not stronger than hers, his
-// maximum falls by this [INFERRED: when and how often it is applied; the text only says "unless you drink alcohol stronger"].
+// Femme's Blessing (BCS_FamSkillAbility_PlayerMaxDownUnlessStronger, 0x144dd55f0): once a cheer, when both drinks are in and his
+// gain is not more than hers, the match's penalty grows by this and his maximum is the level's less the penalty, at least 0
+// (0x144deb260). The penalty outlasts the rule: only a new match or round clears it.
 constexpr int BLESSING_DROP = 10;
 bool Blessing(const State &state);
 // Limit (LockRandomTrickType): a turn's cards are all of one random type. Hangover: one card of the hand becomes a Bad Buzz.
