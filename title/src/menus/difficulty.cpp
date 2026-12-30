@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <string>
 
+#include "graphics/res.hpp"
 #include "system/audio.hpp"
 #include "game/event.hpp"
 #include "menus/growth.hpp"
@@ -32,6 +33,11 @@ struct Screen {
     GaugePictures m_Gauge;
 } g_Screen;
 
+constexpr char PREVIEW_RES[] = {
+#embed "../../resource/ui/difficulty_preview.res"
+    , 0};
+res::File g_PreviewLayout("difficulty_preview.res", PREVIEW_RES);
+
 void ForEachPicture(void (*fnAct)(EventPicture &))
 {
     for (EventPicture *p : {&g_Screen.m_Frame, &g_Screen.m_Head, &g_Screen.m_Coin, &g_Screen.m_Line, &g_Screen.m_Gauge.m_Base, &g_Screen.m_Gauge.m_Fill, &g_Screen.m_Gauge.m_Glass})
@@ -45,37 +51,22 @@ void Focus(int iTo)
     g_Screen.m_iFocus = iTo;
 }
 
-// The left panel, 734 units wide: the coins, the LEVEL's gauge, the four rows.
-void DrawPreview(const Ui &ui, float v)
+// The left panel: the coins, the LEVEL's gauge, the four rows.
+void DrawPreview(const Ui &ui, float flShown)
 {
-    DrawTexture(g_Screen.m_Coin.m_Texture, U(-42), U(10 + 107.5f * 0.05f), U(456 * 0.9f), U(107.5f * 0.9f), 1, 1, {1, 1, 1, v});
-    if (const UiFont *pScore = FindFont(ui, "score")) {  // Amarante 40.5, as in the bar
-        glPushMatrix();
-        glTranslatef(U(-42 + 228 * 0.9f), U(10 + 107.5f * 0.05f + 78 * 0.9f), 0);
-        glScalef(0.54f, 0.54f, 1);
-        DrawText(*pScore, std::to_string(g_Screen.m_iCoins), 0, 0, Align::CENTRE, {1, 1, 1, v});
-        glPopMatrix();
-    }
-    int iLevel = match::LevelAt(g_Screen.m_iExperience);
-    glPushMatrix();
-    glTranslatef(U(3), U(132.5f), 0);
-    glScalef(0.96f, 0.96f, 1);
-    DrawLevelGauge(ui, g_Screen.m_Gauge, std::min(g_Screen.m_iExperience, match::MaxExperience()), iLevel, 0, 0, v, 1);
-    glPopMatrix();
-    const UiFont *pFont = FindFont(ui, "main28");
-    if (pFont == nullptr)
-        return;
+    const int iLevel = match::LevelAt(g_Screen.m_iExperience);
     const match::PlayerStatus status = match::StatusAt(iLevel);
-    const std::pair<const char *, int> aRows[] = {{"SYS_05BTN_MNU_020", status.m_iAlcoholMax}, {"SYS_05BTN_MNU_021", status.m_iLives},
-                                                 {"SYS_05BTN_MNU_022", status.m_iStartTricks}, {"SYS_05BTN_MNU_023", status.m_iHandLimit}};
-    float y = 322.5f;
-    for (const auto &[key, value] : aRows) {
-        y += 6;
-        DrawText(*pFont, Text(ui, key), U(68), RowBaseline(*pFont, y, 54), Align::LEFT, {1, 1, 1, v});
-        DrawText(*pFont, std::to_string(value), U(660), RowBaseline(*pFont, y, 54), Align::RIGHT, {1, 1, 1, v});
-        DrawTexture(g_Screen.m_Line.m_Texture, U(68), U(y + 54), U(592), U(4), 1, 1, {1, 1, 1, v});
-        y += 58;
-    }
+    res::Values values;
+    values.m_Texts = {{"coins", std::to_string(g_Screen.m_iCoins)}};
+    values.m_Pictures = {{"coin", g_Screen.m_Coin.m_Texture}, {"line", g_Screen.m_Line.m_Texture}};
+    values.m_Drawers["LevelGauge"] = [&](const res::Rect &r, const UiFont *) {
+        DrawLevelGauge(ui, g_Screen.m_Gauge, std::min(g_Screen.m_iExperience, match::MaxExperience()), iLevel, r.x, r.y, flShown, 1);
+    };
+    values.m_Lists["Status"] = {{{"name", "SYS_05BTN_MNU_020"}, {"number", std::to_string(status.m_iAlcoholMax)}},
+                                {{"name", "SYS_05BTN_MNU_021"}, {"number", std::to_string(status.m_iLives)}},
+                                {{"name", "SYS_05BTN_MNU_022"}, {"number", std::to_string(status.m_iStartTricks)}},
+                                {{"name", "SYS_05BTN_MNU_023"}, {"number", std::to_string(status.m_iHandLimit)}}};
+    g_PreviewLayout.Draw(ui, values, flShown);
 }
 
 // WB_DifficultyCard: the plate, the box with its check when chosen, the name on its band, the text. The one not chosen is at
@@ -180,13 +171,8 @@ void Draw(const Ui &ui)
         DrawText(*pFont, Text(ui, "SYS_SELECT_DIFFICULTY"), U(720), U(28) + pFont->m_flAscent, Align::CENTRE, {0x2C / 255.0f, 0xCD / 255.0f, 0x84 / 255.0f, v});
 
     constexpr float TOP = 187;
-    float flLeft = bWide ? 140 - 240.0f : 150.0f, flScale = bWide ? 1.0f : 0.72f;
     glMatrixMode(GL_MODELVIEW);
-    glPushMatrix();
-    glTranslatef(U(flLeft), U(TOP + (bWide ? 0.0f : 80.0f)), 0);
-    glScalef(flScale, flScale, 1);
     DrawPreview(ui, v);
-    glPopMatrix();
 
     float x = bWide ? 910 - 240.0f : 690.0f, w = bWide ? 836.0f : 620.0f;
     DrawCard(ui, STRAIGHT, x, TOP, w, v);

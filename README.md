@@ -34,7 +34,7 @@ step 2. They don't have the data: you still make that from your copy of the game
   effects), `game/` (the match, its rules, the souls, the bar and the story) and `menus/` (the title, the settings and the screens
   between matches).
 - `tools/`: the scripts that make the data files. `convert.py` runs all of them.
-- `docs/`: how the PC game's matches, sounds, rooms and menus work, and what the port takes from each.
+- `docs/`: how the PC game's matches, sounds, rooms and menus work, and what the port takes from each. [docs/res.md](docs/res.md) is the format of the screen layouts in `title/resource/ui`.
 
 Two parts of the PC game aren't made yet: the staff roll, and some effects in the story's scenes. The test flags in `title/Makefile`
 and the names in the code give away parts of the story.

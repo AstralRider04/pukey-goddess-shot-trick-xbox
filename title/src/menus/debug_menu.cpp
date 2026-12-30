@@ -10,6 +10,7 @@
 #include <string>
 
 #include "graphics/look.hpp"
+#include "graphics/res.hpp"
 #include "graphics/scene.hpp"
 #include "game/match.hpp"
 #include "game/rules.hpp"
@@ -22,7 +23,7 @@ namespace {
 
 enum Item {
     GIVE_CARD, CLEAR_HAND, FREE_CARD, FREE_ALL, UNLOCK, FEMME_DRUNK, PLAYER_DRUNK, GAUGE, WIN_TURN, LOSE_TURN, OVERKILL,
-    COINS, LIVES, PLAYER_LEVEL, STORY_LEVEL, ROUND, SAVING, FLY, START_PLACE, STATISTICS, LARGE_TABLES, SLANT_SAMPLES, ANTIALIASING, AREA, ITEMS
+    COINS, LIVES, PLAYER_LEVEL, STORY_LEVEL, ROUND, SAVING, FLY, START_PLACE, STATISTICS, LARGE_TABLES, SLANT_SAMPLES, ANTIALIASING, AREA, RELOAD_LAYOUTS, ITEMS
 };
 // Where it works: anywhere, in a match at the player's choice, out of a match, or on the player's feet.
 enum class Where { ANY, MATCH, BAR, WALKING };
@@ -55,10 +56,12 @@ constexpr Row ROWS[ITEMS] = {
     {"Sharpness of slanted floors", Where::ANY},
     {"Antialiasing", Where::WALKING},
     {"Area", Where::WALKING},
+    {"Read the .res files again", Where::ANY},
 };
 
 bool g_bOpen = false;
 int g_iRow = 0, g_iGive = 0, g_iFreeCard = 0, g_iUnlockRank = 0;
+std::string g_Reloaded;  // what came of RELOAD_LAYOUTS: over its whole row, a mistake being long
 
 match::Match *Playable(const Context &context) { return context.m_pBattle != nullptr ? BattleMatch(*context.m_pBattle) : nullptr; }
 
@@ -217,6 +220,7 @@ Asked Update(const Context &context, const Presses &presses)
     case SLANT_SAMPLES: asked.m_bSlantSamples = true; bCheat = false; break;
     case ANTIALIASING: asked.m_bAntialiasing = true; bCheat = false; break;
     case AREA: asked.m_iArea = iStep; bCheat = false; break;
+    case RELOAD_LAYOUTS: g_Reloaded = res::ReloadAll(); bCheat = false; break;
     default: break;
     }
     if (bCheat && !g_bKeepSaving)
@@ -261,7 +265,7 @@ void Draw(xodk::graphics::gl::TextFont *pFont, const Ui &ui, const Context &cont
 {
     if (!g_bOpen || pFont == nullptr)
         return;
-    constexpr float TOP = 60, STEP = 17;
+    constexpr float TOP = 60, STEP = 16;
     Begin2D();
     DrawRectangle(50, TOP - 26, 550, STEP * static_cast<float>(ITEMS) + 52, {0, 0, 0, 0.8f});
     DrawRectangle(50, TOP - 1 + STEP * static_cast<float>(g_iRow), 550, STEP, {0.5f, 0.05f, 0.3f, 0.9f});
@@ -304,7 +308,7 @@ void Draw(xodk::graphics::gl::TextFont *pFont, const Ui &ui, const Context &cont
             value = context.m_pBattle != nullptr ? "wait for your choice" : "in a match";
         float y = TOP + 3 + STEP * static_cast<float>(i);
         uint32_t u32Colour = bWorks ? 0xFFFFFFFF : 0xFF808080;
-        print(flLeft, y, u32Colour, ROWS[i].m_pszLabel);
+        print(flLeft, y, u32Colour, i == RELOAD_LAYOUTS && !g_Reloaded.empty() ? g_Reloaded : ROWS[i].m_pszLabel);
         print(flRight, y, u32Colour, value);
     }
 }

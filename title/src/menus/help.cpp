@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "graphics/res.hpp"
 #include "system/audio.hpp"
 #include "menus/intro.hpp"
 
@@ -25,6 +26,11 @@ std::vector<Page> g_Shown;
 size_t g_nPage = 0;
 float g_flClock = 0, g_flClosedAt = -1;
 EventPicture g_NoteBoard;
+
+constexpr char NOTE_RES[] = {
+#embed "../../resource/ui/note.res"
+    , 0};
+res::File g_NoteLayout("note.res", NOTE_RES);
 } // namespace
 
 bool Seen(Kind kind) { return g_aSeenKinds[static_cast<int>(kind)]; }
@@ -148,41 +154,16 @@ void DrawMark(const Ui &ui, float flCx, float flCy, float flSize, bool bKeyed, f
         DrawButtonGlyph(ui, "glyph28", SDL_GAMEPAD_BUTTON_NORTH, std::round(U(flCx - flSize * 0.24f)) - 17, std::round(U(flCy) + HalfHeight(*pGlyphs)), flOpacity);
 }
 
-// WB_TutorialDialog: 0.8 black, the board round the content (padding 90 / 44 / 90 / 56; 760 wide, at least 150 high), the title on its white
-// strip (Font_Main 20, #262626), the text (Font_Main 20, wrapped at 760), OK under it.
-void DrawNote(const Ui &ui, const EventPicture &board, const Page &page, float d, const char *pszButton)
+void DrawNote(const Ui &ui, const EventPicture &board, const Page &page, float flShown, const char *pszButton)
 {
-    DrawRectangle(0, 0, 640, 480, {0, 0, 0, page.m_flDim * d});
-    const UiFont *pBody = FindFont(ui, "main22");
-    if (pBody == nullptr)
-        return;
-    const float flLineHeight = (pBody->m_flAscent - pBody->m_flDescent) * 1.5f;  // Text_Body's LineHeightPercentage
-    // Font_Main 20 on the PC, 22 here: the wrap (760) and the box widened to match.
-    constexpr float WRAP = 760 * 22 / 20.0f;
-    std::vector<std::string> lines = WrapText(*pBody, page.m_Text, U(WRAP));
-    const float flRows = static_cast<float>(lines.size()) + (page.m_Press.empty() ? 0.0f : 1.3f);
-    float flTextHeight = flLineHeight * flRows / U(1);  // in units
-    float flContent = std::max(150.0f, 35 + 18 + flTextHeight);
-    float flBoxW = WRAP + 180, flBoxH = 44 + flContent + 56, flOkH = 56;
-    float flTotal = flBoxH + 24 + flOkH, flTop = page.m_flCentre - flTotal / 2, flLeft = 720 - flBoxW / 2;
-    if (board.m_Texture != 0)
-        DrawTexture(board.m_Texture, U(flLeft), U(flTop), U(flBoxW), U(flBoxH), 1, 1, {1, 1, 1, d});
-    float y = flTop + 44 + (flContent - (35 + 18 + flTextHeight)) / 2;
-    DrawImage(ui, "DialogueBox_Obi_White", U(720 - 218), U(y), U(436), U(35), {1, 1, 1, d});
-    DrawText(*pBody, page.m_Title, U(720), std::round(U(y + 17.5f) + (pBody->m_flAscent - pBody->m_flDescent) / 2),
-             Align::CENTRE, {0x26 / 255.0f, 0x26 / 255.0f, 0x26 / 255.0f, d});
-    float flBaseline = U(y + 35 + 18) + pBody->m_flAscent;
-    for (const std::string &line : lines) {
-        DrawText(*pBody, line, U(720 - WRAP / 2), std::round(flBaseline), Align::LEFT, {1, 1, 1, d});
-        flBaseline += flLineHeight;
-    }
+    DrawRectangle(0, 0, 640, 480, {0, 0, 0, page.m_flDim * flShown});
+    res::Values values;
+    values.m_Texts = {{"title", page.m_Title}, {"text", page.m_Text}, {"button", pszButton}};
+    values.m_Pictures = {{"board", board.m_Texture}};
+    values.m_CentreY = page.m_flCentre;
     if (!page.m_Press.empty())
-        DrawPress(ui, page.m_Press, U(720), flBaseline + 0.3f * flLineHeight, d);
-    float flOkTop = flTop + flBoxH + 24;
-    DrawImage(ui, "Base_Button_Hovered_", U(720 - 160), U(flOkTop), U(320), U(flOkH), {1, 1, 1, d});
-    if (const UiFont *pOk = FindFont(ui, "main24plain"))
-        DrawText(*pOk, Text(ui, pszButton), U(720), std::round(U(flOkTop + flOkH / 2 - 2) + (pOk->m_flAscent - pOk->m_flDescent) / 2), Align::CENTRE,
-                 {1, 1, 1, d});  // the only button: focused (white on the red plate)
+        values.m_Drawers["Press"] = [&](const res::Rect &r, const UiFont *pFont) { DrawPress(ui, page.m_Press, U(r.x + r.w / 2), U(r.y) + pFont->m_flAscent, flShown); };
+    g_NoteLayout.Draw(ui, values, flShown);
 }
 
 } // namespace help

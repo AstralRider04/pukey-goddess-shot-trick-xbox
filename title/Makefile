@@ -10,10 +10,11 @@ XODK_MEMORY_128MB := yes
 # By folder of src/: what the console does, what is drawn, the game itself, and its screens.
 XODK_SOURCES := src/main.cpp \
     src/system/audio.cpp src/system/movie.cpp src/system/save.cpp src/system/memwatch.cpp src/system/speed_test.cpp \
-    src/graphics/scene.cpp src/graphics/ui.cpp src/graphics/flames.cpp src/graphics/post.cpp src/graphics/look.cpp src/graphics/drunk.cpp \
+    src/graphics/scene.cpp src/graphics/ui.cpp src/graphics/res.cpp src/graphics/flames.cpp src/graphics/post.cpp src/graphics/look.cpp src/graphics/drunk.cpp \
     src/game/walker.cpp src/game/search.cpp src/game/event.cpp src/game/match.cpp src/game/souls.cpp src/game/rules.cpp src/game/battle.cpp src/game/lose.cpp src/game/story.cpp src/game/skill_movie.cpp src/game/tutorial.cpp src/game/mouth.cpp \
     src/menus/intro.cpp src/menus/title.cpp src/menus/growth.cpp src/menus/debug_menu.cpp src/menus/soul_result.cpp src/menus/settings.cpp src/menus/difficulty.cpp src/menus/help.cpp src/menus/menu.cpp
-XODK_CXXFLAGS_EXTRA += -I$(CURDIR)/src
+XODK_CXXFLAGS_EXTRA += -I$(CURDIR)/src -Wno-c23-extensions
+# The screens' layouts (docs/res.md) are built into the program; a debug build has them beside it as well, to read them again.
 XODK_DISC_FILES := data
 # make BAR_TOUR=yes: the camera tours fixed views by itself, then walks a path (main.cpp).
 ifeq ($(BAR_TOUR),yes)
@@ -250,12 +251,14 @@ endif
 ifeq ($(DEBUG),yes)
 XODK_CXXFLAGS_EXTRA += -D_DEBUG
 XODK_BUILD_DIR := build/debug_buttons
+XODK_DISC_FILES += resource
 ifeq ($(DEBUG_MENU_TEST),yes)
 XODK_CXXFLAGS_EXTRA += -DDEBUG_MENU_TEST
 XODK_BUILD_DIR := build/debug_menu_test
 endif
 else ifeq ($(XODK_DEBUG),yes)
 XODK_CXXFLAGS_EXTRA += -D_DEBUG
+XODK_DISC_FILES += resource
 endif
 # make SKIP_TITLE=yes SPOT_TEST=yes GLOW_TEST=yes: what the outline takes as the prop, in green, in the place of the line.
 ifeq ($(GLOW_TEST),yes)
