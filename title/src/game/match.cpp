@@ -188,10 +188,12 @@ void Start(Match &match, int iRound, uint32_t u32Seed)
 }
 
 namespace {
-// A bottle of the class (strong or weak): a special drink of it with its rate, else the plain one.
-Drink DealOne(Match &match)
+// A bottle of the class (strong or weak): a special drink of it with its rate, else the plain one. Sudden Death's AllowedAlcohols
+// (5 and 9) let a drink in by its ABV alone, without the strong-or-weak draw (0x144dee7b9): that is every strong special, and its
+// TemporarilyDrawableDrinks make Hellspirytus a plain drink beside Hellquila, the two drawn evenly.
+Drink DealOne(Match &match, bool bSuddenDeath)
 {
-    bool bStrong = Below(match, 2) == 1;
+    bool bStrong = bSuddenDeath || Below(match, 2) == 1;
     int aKinds[SPECIALS], iCount = 0;
     float aRates[SPECIALS], flSum = 0;
     for (int d = FIRST_SPECIAL; d < DRINK_KINDS; d++)
@@ -208,6 +210,8 @@ Drink DealOne(Match &match)
             flRoll -= aRates[i];
         }
     }
+    if (bSuddenDeath)
+        return Below(match, 2) == 0 ? Drink::HELLQUILA : Drink::HELLSPIRYTUS;
     return bStrong ? Drink::HELLQUILA : Drink::HELLMOUTH;
 }
 } // namespace
@@ -216,10 +220,7 @@ void DealBottles(Match &match)
 {
     match.m_iFollowAbv = match.m_Femme.m_iIntoxication;  // Astaquila's number, her intoxication as the bottles come
     for (Drink &bottle : match.m_Bottles) {
-        if (rules::OnlyStrong(match.m_Rule))  // Sudden Death: ABV 5 and up, Hellquila or Hellspirytus [INFERRED: even odds]
-            bottle = Below(match, 2) == 0 ? Drink::HELLQUILA : Drink::HELLSPIRYTUS;
-        else
-            bottle = DealOne(match);
+        bottle = DealOne(match, rules::OnlyStrong(match.m_Rule));
         // The bottle rules' transforms (Water Chaser, Hellspirytus).
         bottle = static_cast<Drink>(rules::TransformBottle(match.m_Rule, static_cast<int>(bottle), Info(bottle).m_iAbv >= STRONG, match.m_u32Random));
     }
@@ -724,6 +725,19 @@ int DrawCards(Match &match, Trick *pCards, Drink *pFrom)
     return iCount;
 }
 
+// Takes out the buff row's `iSkip`-th card that is not a Bad Buzz +1.
+static void RemoveBuff(Match &match, int iSkip)
+{
+    for (int i = 0; i < match.m_iBuffCount; i++) {
+        if (match.m_Buffs[static_cast<size_t>(i)].m_Card == Trick::BUZZ_1 || iSkip-- > 0)
+            continue;
+        for (int j = i + 1; j < match.m_iBuffCount; j++)
+            match.m_Buffs[static_cast<size_t>(j - 1)] = match.m_Buffs[static_cast<size_t>(j)];
+        match.m_iBuffCount--;
+        return;
+    }
+}
+
 void AgeBuffs(Match &match)
 {
     int iKept = 0;
@@ -789,9 +803,9 @@ namespace match {
 
 rules::Suggestion SuggestRule(Match &match, const rules::Suggestion &refused)
 {
-    int iPercent = match.m_Femme.m_iMax > 0 ? match.m_Femme.m_iIntoxication * 100 / match.m_Femme.m_iMax : 0;
+    rules::FamLevel fam{match.m_Femme.m_iIntoxication, match.m_Femme.m_iMax};
     // (the list is the table level's, GetGameLevelData(GetFamTableGameLevel))
-    return rules::Pick(TableLevel(), Strong(), souls::UnlockedSpecials(), iPercent, match.m_Rule, refused, match.m_u32Random);
+    return rules::Pick(TableLevel(), Strong(), souls::UnlockedSpecials(), fam, match.m_Rule, refused, match.m_u32Random);
 }
 
 void ApplyRule(Match &match, const rules::Suggestion &suggestion)
@@ -801,11 +815,21 @@ void ApplyRule(Match &match, const rules::Suggestion &suggestion)
     if (rules::ChangesAllTricks(match.m_Rule))  // Chaos Trick: ChangeAllTricksRandom
         for (int i = 0; i < match.m_iHandCount; i++)
             match.m_Hand[static_cast<size_t>(i)] = PoolTrick(match);
-    if (rules::Hangs(match.m_Rule) && match.m_iHandCount > 0) {
-        // Hangover (ReplaceRandomTrick, candidate DA_SkillItemV2_0201 = Bad Buzz +1): a card of the hand becomes the buzz, which
-        // waits in the buff row with the Demon's Liver cards [INFERRED: the PC's place of the new card].
-        RemoveTrick(match, Below(match, match.m_iHandCount));
-        AddBuff(match, Trick::BUZZ_1);
+    if (rules::Hangs(match.m_Rule)) {
+        // Hangover (ReplaceRandomTrick, 0x144dd5850): one of the player's cards at random, in hand or in the buff row, but not a Bad
+        // Buzz +1 (bExcludeReplacementFromTargets), gives way to the ReplacementCandidates' Bad Buzz +1, which joins the same
+        // list (0x144e0f570) and so shows in the buff row.
+        int iBuffTargets = 0;
+        for (int i = 0; i < match.m_iBuffCount; i++)
+            iBuffTargets += match.m_Buffs[static_cast<size_t>(i)].m_Card != Trick::BUZZ_1;
+        if (match.m_iHandCount + iBuffTargets > 0) {
+            int iTarget = Below(match, match.m_iHandCount + iBuffTargets);
+            if (iTarget < match.m_iHandCount)
+                RemoveTrick(match, iTarget);
+            else
+                RemoveBuff(match, iTarget - match.m_iHandCount);
+            AddBuff(match, Trick::BUZZ_1);
+        }
     }
     if (rules::HalvesFemme(match.m_Rule)) {  // Astaquila (HalveFamAlcoholAstequila)
         match.m_Femme.m_iIntoxication /= 2;
@@ -814,13 +838,35 @@ void ApplyRule(Match &match, const rules::Suggestion &suggestion)
     PickLimit(match);
 }
 
+constexpr int CHECK_REROLL_IN = 3;  // CheckRerollChance 1/3 (the ability's constructor, 0x144dd2990)
+
 void PickLimit(Match &match)
 {
     match.m_iLimitType = -1;
     if (!rules::LimitsTricks(match.m_Rule) || match.m_iHandCount == 0)
         return;
-    // Limit (LockRandomTrickType): one of the types the hand holds, at random [INFERRED: chosen from the hand, once a turn].
-    match.m_iLimitType = static_cast<int>(match.m_Hand[static_cast<size_t>(Below(match, match.m_iHandCount))]);
+    // Limit (LockRandomTrickType, 0x144dd2e50): one of the distinct types in the hand, at random; only the types that can be used
+    // now count, unless none can. Landing on Check, it draws once more with CheckRerollChance.
+    std::array<int, HAND_MAX> aUsable{}, aAll{};
+    int iUsable = 0, iAll = 0;
+    auto addType = [](std::array<int, HAND_MAX> &aTypes, int &iCount, int iType) {
+        for (int i = 0; i < iCount; i++)
+            if (aTypes[static_cast<size_t>(i)] == iType)
+                return;
+        aTypes[static_cast<size_t>(iCount++)] = iType;
+    };
+    for (int i = 0; i < match.m_iHandCount; i++) {
+        Trick card = match.m_Hand[static_cast<size_t>(i)];
+        addType(aAll, iAll, static_cast<int>(card));
+        if (CanUseTrick(match, card))
+            addType(aUsable, iUsable, static_cast<int>(card));
+    }
+    const std::array<int, HAND_MAX> &aTypes = iUsable > 0 ? aUsable : aAll;
+    int iTypes = iUsable > 0 ? iUsable : iAll;
+    int iType = aTypes[static_cast<size_t>(Below(match, iTypes))];
+    if (iType == static_cast<int>(Trick::CHECK) && Below(match, CHECK_REROLL_IN) == 0)
+        iType = aTypes[static_cast<size_t>(Below(match, iTypes))];
+    match.m_iLimitType = iType;
 }
 
 void EndRule(Match &match)
@@ -831,7 +877,7 @@ void EndRule(Match &match)
 }
 
 bool GaugeFull(const Match &match) { return rules::GaugeFull(match.m_iFemmeGlasses); }
-void ResetGauge(Match &match) { match.m_iFemmeGlasses = 0; }
+void ResetGauge(Match &match) { match.m_iFemmeGlasses = rules::ResetGauge(match.m_Rule, match.m_iFemmeGlasses); }
 
 int TrickCost(const Match &match) { return rules::TrickCoinCost(match.m_Rule); }
 void PayTrick(Match &match) { match.m_iCoins = std::max(0, match.m_iCoins - TrickCost(match)); }

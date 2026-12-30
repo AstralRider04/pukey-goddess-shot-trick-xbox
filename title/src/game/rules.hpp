@@ -52,6 +52,14 @@ struct Item {
 };
 const Item *Find(int iId);
 
+// Femme's intoxication as the suggestion is made.
+struct FamLevel {
+    int m_iIntoxication = 0;
+    int m_iMax = 0;
+    int Percent() const { return m_iMax > 0 ? m_iIntoxication * 100 / m_iMax : 0; }
+    float Ratio() const;  // intoxication / maximum, held to 0..1 (0 without a maximum)
+};
+
 // One rule or a pair of them (level 2's FamSkillCombos), with what changing it costs.
 struct Suggestion {
     int m_iRule = NONE;
@@ -72,19 +80,23 @@ struct State {
 
 // ---- Choosing -------------------------------------------------------------------------------------------------------
 
-// SelectRandomFamSkillItem for the story level (1 to 5): a weighted pick from the level's items that are enabled, whose
-// unlocked specials and her RequiredFamAlcoholPercent are met (`iFamPercent`: her intoxication in percent of her maximum); from
-// level 2 on, FamSkillComboBaseChance of the time (0.4, 0.7, 1.0) a weighted combo instead [INFERRED: the native code could
-// not be read in IDA]. A weight scaled FamAlcoholHalfDouble counts double from half her maximum on [INFERRED from the name].
+// SelectRandomFamSkillItem (0x144df6270) for the story level (1 to 5): a weighted pick from the level's items that are enabled
+// and whose unlocked specials and RequiredFamAlcoholPercent are met. First, with the chance FamSkillComboBaseChance (0.4, 0.7,
+// 1.0) x her intoxication / her maximum, a weighted combo (0x144df35a0); a random pair's two rules are drawn by weight from the
+// singles until they differ and share no conflict key (0x144ded3f0, 32 tries), else the singles are used. A weight scaled
+// FamAlcoholHalfDouble counts double once her intoxication x 2 reaches her maximum (0x144ded240).
 // The rule in force (and `Not`, the one just refused) are left out while another is left.
 // `bStrong` (match::Strong): HardModifiers lets Astaquila come whatever her intoxication, and doubles the weight of the combos
 // with it.
-Suggestion Pick(int iLevel, bool bStrong, int iUnlockedSpecials, int iFamPercent, const State &inForce, const Suggestion &Not, uint32_t &u32Random);
+Suggestion Pick(int iLevel, bool bStrong, int iUnlockedSpecials, const FamLevel &fam, const State &inForce, const Suggestion &Not, uint32_t &u32Random);
 // The rules a level can suggest, for the host check: weight of each, 0 for one not available.
 float Weight(int iLevel, int iId, int iUnlockedSpecials, int iFamPercent = 0);
-// A pair's change cost: the listed one, else 0.7 x the sum of its rules' (all the listed pairs of levels 2 to 4 but Sudden Death +
-// Chaos Trick, which is 210, agree: the random pair's cost is taken the same [INFERRED]).
+// A pair's change cost: the listed one, else the random pair's: the sum of its rules' x RandomFamSkillPairCostPercent (70, the
+// level class's default, 0x144de69bc) / 100.
 int PairCost(int iLevel, int iRule, int iPartner);
+// Whether two rules may make a random pair: different, and no conflict key in common (0x144dcdc30: the keys of each rule's
+// ability classes).
+bool CanPair(int iRule, int iPartner);
 // A rule's own change cost at a level (the pool's ChangeCost, 0 if it is not in the pool).
 int ChangeCost(int iLevel, int iId);
 
@@ -99,7 +111,9 @@ void SetSuggestSeen(bool bSeen);
 // OnBartenderDrinkedForFamRuleGauge: gauge + carry + glasses x GaugeMultiplier, the gauge capped at GAUGE_MAX and the rest
 // kept as carry. Returns the new gauge.
 int FillGauge(State &state, int iGauge, int iGlasses);
-// ResetFamRuleGauge: the gauge back to 0, the carry kept [INFERRED].
+// ResetFamRuleGauge (0x144df5cd0): a full gauge with carry refills from it at once, up to GAUGE_MAX, and the rest stays carry;
+// otherwise gauge and carry both go to 0. Returns the new gauge.
+int ResetGauge(State &state, int iGauge);
 bool GaugeFull(int iGauge);
 
 // ---- What a rule in force changes -------------------------------------------------------------------------------------

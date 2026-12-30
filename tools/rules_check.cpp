@@ -40,7 +40,7 @@ int main()
         std::map<int, int> seen;
         uint32_t u32Random = 12345;
         for (int i = 0; i < 20000; i++) {
-            Suggestion s = Pick(1, false, 0, 0, State{}, Suggestion{}, u32Random);
+            Suggestion s = Pick(1, false, 0, FamLevel{0, 100}, State{}, Suggestion{}, u32Random);
             CHECK(s.m_iPartner == NONE && s.m_iCost == ChangeCost(1, s.m_iRule));
             seen[s.m_iRule]++;
         }
@@ -52,18 +52,29 @@ int main()
         force.m_iRule = DOUBLE;
         Suggestion refused{HELLSPIRYTUS, NONE, 100};
         for (int i = 0; i < 2000; i++)
-            CHECK(Pick(1, false, 0, 0, force, refused, u32Random).m_iRule == CHASER);
-        // Level 2: combos about 40% of the time (the first five listed, the random pair), always a pair of different rules.
+            CHECK(Pick(1, false, 0, FamLevel{0, 100}, force, refused, u32Random).m_iRule == CHASER);
+        // Level 2 at her maximum: combos about 40% of the time (the first five listed, the random pair), always two rules with
+        // no conflict key in common. At half her maximum, half as often; sober, never.
         int iPairs = 0, iTotal = 20000;
         for (int i = 0; i < iTotal; i++) {
-            Suggestion s = Pick(2, false, 0, 0, State{}, Suggestion{}, u32Random);
+            Suggestion s = Pick(2, false, 0, FamLevel{40, 40}, State{}, Suggestion{}, u32Random);
             CHECK(s.m_iRule != NONE);
             if (s.m_iPartner != NONE) {
                 iPairs++;
-                CHECK(s.m_iRule != s.m_iPartner);
+                CHECK(CanPair(s.m_iRule, s.m_iPartner));  // (level 2's listed pairs share no key either)
             }
         }
         CHECK(std::abs(iPairs - 8000) < 500);
+        iPairs = 0;
+        for (int i = 0; i < iTotal; i++)
+            iPairs += Pick(2, false, 0, FamLevel{20, 40}, State{}, Suggestion{}, u32Random).m_iPartner != NONE;
+        CHECK(std::abs(iPairs - 4000) < 400);
+        iPairs = 0;
+        for (int i = 0; i < 4000; i++)
+            iPairs += Pick(4, false, 0, FamLevel{0, 40}, State{}, Suggestion{}, u32Random).m_iPartner != NONE;
+        CHECK(iPairs == 0);
+        CHECK(!CanPair(DOUBLE, TRIPLE) && !CanPair(CHASER, SUDDEN_DEATH) && !CanPair(ASTAQUILA, ARMAGEDDON) && !CanPair(FOG, TAX) &&
+              !CanPair(CHAOS, HANGOVER) && !CanPair(LIMIT, LIMIT) && CanPair(TRIPLE, LIMIT) && CanPair(LAST_CALL, BLESSING) && CanPair(DECREE, ASTAQUILA));
     }
     {
         State none, dbl, chaser, hs, sudden, fog, tax;
@@ -92,12 +103,16 @@ int main()
             for (match::Drink d : m.m_Bottles)
                 CHECK(d == match::Drink::HELLQUILA || d == match::Drink::HELLSPIRYTUS);
         }
-        m.m_Rule.m_iRule = SUDDEN_DEATH;
-        for (int i = 0; i < 200; i++) {
+        m.m_Rule.m_iRule = SUDDEN_DEATH;  // no special unlocked: Hellquila and Hellspirytus, evenly
+        int iSpirytus = 0;
+        for (int i = 0; i < 2000; i++) {
             match::DealBottles(m);
-            for (match::Drink d : m.m_Bottles)
-                CHECK(match::Info(d).m_iAbv >= 5);
+            for (match::Drink d : m.m_Bottles) {
+                CHECK(d == match::Drink::HELLQUILA || d == match::Drink::HELLSPIRYTUS);
+                iSpirytus += d == match::Drink::HELLSPIRYTUS;
+            }
         }
+        CHECK(std::abs(iSpirytus - 3000) < 200);
         m.m_Rule.m_iRule = DOUBLE;
         m.m_iCoins = 100;
         m.m_iChanges = 1;
@@ -141,19 +156,19 @@ int main()
         for (int iLevel = 2; iLevel <= 4; iLevel++) {
             uint32_t u32Random = 77u + static_cast<uint32_t>(iLevel);
             for (int i = 0; i < 4000; i++) {
-                Suggestion s = Pick(iLevel, false, 2, 60, State{}, Suggestion{}, u32Random);
+                Suggestion s = Pick(iLevel, false, 2, FamLevel{60, 100}, State{}, Suggestion{}, u32Random);
                 if (s.m_iPartner != NONE && !(iLevel == 2 && ((s.m_iRule == SUDDEN_DEATH && s.m_iPartner == CHAOS) || (s.m_iRule == CHAOS && s.m_iPartner == SUDDEN_DEATH))))  // level 2's Sudden Death + Chaos is listed at 210, not 140
                     CHECK(s.m_iCost == PairCost(iLevel, s.m_iRule, s.m_iPartner) && s.m_iCost == (ChangeCost(iLevel, s.m_iRule) + ChangeCost(iLevel, s.m_iPartner)) * 7 / 10);
             }
         }
         CHECK(PairCost(3, TRIPLE, LIMIT) == 210 && PairCost(3, LAST_CALL, TAX) == 350 && PairCost(4, BLESSING, ARMAGEDDON) == 350 && PairCost(2, SUDDEN_DEATH, DOUBLE) == 140);
-        // What each level suggests: only its own enabled rules; the combo chance 0.7 / 1.0 / none.
+        // What each level suggests: only its own enabled rules; at 60 percent the combo chance 0.7 x 0.6 / 1.0 x 0.6 / none.
         for (int iLevel = 3; iLevel <= 5; iLevel++) {
             std::map<int, int> seen;
             uint32_t u32Random = 4242u + static_cast<uint32_t>(iLevel);
             int iPairs = 0, iTotal = 20000;
             for (int i = 0; i < iTotal; i++) {
-                Suggestion s = Pick(iLevel, false, 0, 60, State{}, Suggestion{}, u32Random);
+                Suggestion s = Pick(iLevel, false, 0, FamLevel{60, 100}, State{}, Suggestion{}, u32Random);
                 CHECK(s.m_iRule != NONE);
                 CHECK(s.m_iRule != SEVEN && s.m_iRule != CHAOS && s.m_iRule != BLIND && s.m_iRule != PROHIBITION && s.m_iPartner != BLIND && s.m_iPartner != CHAOS);
                 CHECK(Weight(iLevel, s.m_iRule, 0, 60) > 0 && (s.m_iPartner == NONE || Weight(iLevel, s.m_iPartner, 0, 60) > 0) && s.m_iRule != s.m_iPartner);
@@ -161,9 +176,9 @@ int main()
                 seen[s.m_iRule]++;
             }
             if (iLevel == 3)
-                CHECK(std::abs(iPairs - iTotal * 70 / 100) < 600);
+                CHECK(std::abs(iPairs - iTotal * 42 / 100) < 600);
             if (iLevel == 4)
-                CHECK(iPairs == iTotal);
+                CHECK(std::abs(iPairs - iTotal * 60 / 100) < 600);
             if (iLevel == 5)
                 CHECK(iPairs == 0);
         }
@@ -173,7 +188,7 @@ int main()
             uint32_t u32Random = 99;
             const int N = 40000;
             for (int i = 0; i < N; i++)
-                seen[Pick(5, false, 0, 60, State{}, Suggestion{}, u32Random).m_iRule]++;
+                seen[Pick(5, false, 0, FamLevel{60, 100}, State{}, Suggestion{}, u32Random).m_iRule]++;
             float flSum = 1 + 1 + 1 + 1 + 1.5f + 1.5f + 2 * 1.0f + 1.5f + 2.0f + 1.5f;  // 2 8 9 11 12 | 19 13 | 14 (doubled) | 15 | 6 | 17
             flSum = 1 + 1 + 1 + 1 + 1 + 1.5f + 1.5f + 2.0f + 1.5f + 2.0f + 1.5f;
             CHECK(std::abs(seen[ASTAQUILA] - static_cast<int>(N * 2.0f / flSum)) < 700);
@@ -182,7 +197,7 @@ int main()
             // Below half her maximum there is no Astaquila.
             int iAstaquila = 0;
             for (int i = 0; i < 4000; i++)
-                iAstaquila += Pick(5, false, 0, 30, State{}, Suggestion{}, u32Random).m_iRule == ASTAQUILA;
+                iAstaquila += Pick(5, false, 0, FamLevel{30, 100}, State{}, Suggestion{}, u32Random).m_iRule == ASTAQUILA;
             CHECK(iAstaquila == 0);
         }
     }
@@ -326,6 +341,15 @@ int main()
         CHECK(match::DrinkGlasses(m) == match::Outcome::FEMME_WINS && m.m_Player.m_iMax == 0);  // 10 - 10, at least 0 (0x144deb260): he busts
     }
     {
+        // ResetFamRuleGauge: a full gauge refills from the carry, the rest stays; without carry both go to 0.
+        State st;
+        st.m_iCarry = 5;
+        CHECK(rules::ResetGauge(st, rules::GAUGE_MAX) == 3 && st.m_iCarry == 2);
+        CHECK(rules::ResetGauge(st, rules::GAUGE_MAX) == 2 && st.m_iCarry == 0);
+        st.m_iCarry = 4;
+        CHECK(rules::ResetGauge(st, 2) == 0 && st.m_iCarry == 0);
+    }
+    {
         // DrawCard's bEndsFamSkillOnBegin: the rule (and a pair's partner) ends after one turn, Limit's lock with it; the carry stays.
         match::Match m;
         match::SetLevel(3);
@@ -339,7 +363,7 @@ int main()
         CHECK(rules::GlassAbv(m.m_Rule, 5, false) == 5);  // Triple's x3 gone
     }
     {
-        // Limit: one card type a turn; Hangover: a card becomes a Bad Buzz in the buff row.
+        // Limit: one card type a turn; Hangover: a card (in hand or buff row, not a Bad Buzz +1) becomes a Bad Buzz in the buff row.
         match::Match m;
         match::SetLevel(3);
         match::Start(m, 0, 21);
@@ -363,6 +387,24 @@ int main()
             types[m.m_iLimitType]++;
         }
         CHECK(types.size() == 3);
+        // Even over the distinct types, however many of each the hand holds; Check, once drawn, is drawn again 1 time in 3.
+        {
+            match::Match c = m;
+            c.m_iHandCount = 0;
+            for (match::Trick t : {match::Trick::CHECK, match::Trick::COOL_OFF, match::Trick::COOL_OFF, match::Trick::COOL_OFF})
+                match::AddTrick(c, t);
+            c.m_iLimitType = -1;
+            bool bCheckUsable = match::CanUseTrick(c, match::Trick::CHECK) && match::CanUseTrick(c, match::Trick::COOL_OFF);
+            int iChecks = 0;
+            for (int i = 0; i < 6000; i++) {
+                match::PickLimit(c);
+                iChecks += c.m_iLimitType == static_cast<int>(match::Trick::CHECK);
+            }
+            if (bCheckUsable)
+                CHECK(std::abs(iChecks - 2500) < 200);  // 1/2 x (1 - 1/3 x 1/2) = 5/12
+            else
+                CHECK(iChecks == 0);
+        }
         m.m_Rule = rules::State{};
         match::NextTurn(m);
         CHECK(m.m_iLimitType == -1 && match::CanUseTrick(m, match::Trick::CHECK) && match::CanUseTrick(m, match::Trick::COOL_OFF));
@@ -374,8 +416,13 @@ int main()
         CHECK(h.m_iHandCount == 2 && h.m_iBuffCount == 1 && h.m_Buffs[0].m_Card == match::Trick::BUZZ_1);
         match::Match e;
         match::Start(e, 0, 3);
-        match::ApplyRule(e, Suggestion{HANGOVER, NONE, 200});  // an empty hand: nothing to turn
+        match::ApplyRule(e, Suggestion{HANGOVER, NONE, 200});  // nothing to turn
         CHECK(e.m_iHandCount == 0 && e.m_iBuffCount == 0);
+        match::AddBuff(e, match::Trick::LIVER_2);
+        match::ApplyRule(e, Suggestion{HANGOVER, NONE, 200});  // an empty hand: the Liver in the buff row gives way
+        CHECK(e.m_iBuffCount == 1 && e.m_Buffs[0].m_Card == match::Trick::BUZZ_1);
+        match::ApplyRule(e, Suggestion{HANGOVER, NONE, 200});  // only a Bad Buzz +1 is left, and it is not a target
+        CHECK(e.m_iBuffCount == 1 && e.m_Buffs[0].m_Card == match::Trick::BUZZ_1);
         // The pair: a Hangover and Trick Tax, both in force.
         match::Match pair;
         match::Start(pair, 0, 3);

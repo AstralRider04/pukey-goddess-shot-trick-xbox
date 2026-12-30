@@ -214,9 +214,10 @@ bool GlassPresent(const Match &match, int iGlass);
 rules::Suggestion SuggestRule(Match &match, const rules::Suggestion &refused);
 // Accept: the rule is in force (replacing the one before) and what it does at once (Chaos Trick: every card in hand changes,
 // Hangover: one becomes a Bad Buzz, Astaquila: her intoxication is halved, Limit: this turn's one card type is chosen).
-// A Hangover's Bad Buzz is put in the hand's place in the buff row.
+// A Hangover takes a card from the hand or the buff row (not a Bad Buzz +1) and puts a Bad Buzz +1 in the buff row.
 void ApplyRule(Match &match, const rules::Suggestion &suggestion);
-// Limit: chooses this turn's one card type from the hand (NextTurn and ApplyRule do it).
+// Limit: chooses the turn's one card type from the hand as the rule starts (ApplyRule, and NextTurn while one is in force);
+// EndRule clears it.
 void PickLimit(Match &match);
 // DrawCard's bEndsFamSkillOnBegin: the rule in force ends (the gauge's carry stays).
 void EndRule(Match &match);

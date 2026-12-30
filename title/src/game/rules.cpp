@@ -67,8 +67,41 @@ constexpr Combo COMBOS4[] = {{BLESSING, ARMAGEDDON, 350}, {BLESSING, ASTAQUILA, 
                              {DECREE, ARMAGEDDON, 280}, {DECREE, ASTAQUILA, 280}, {DECREE, TRIPLE, 210}, {NONE, NONE, 0}};
 // DA_GameLevel_02 to _04 .FamSkillComboBaseChance.
 constexpr float COMBO_CHANCE[6] = {0, 0, 0.4f, 0.7f, 1.0f, 0};
-constexpr int RANDOM_PAIR_PERCENT = 70;  // every listed pair costs 0.7 x the two rules' costs (210 = 0.7 x 300, 350 = 0.7 x 500, ...): the random pair's [INFERRED]
-constexpr int HALF_PERCENT = 50;          // FamAlcoholHalfDouble: the weight doubles from her half way to her maximum on [INFERRED]
+constexpr int RANDOM_PAIR_PERCENT = 70;  // RandomFamSkillPairCostPercent, the level class's default (no level sets it)
+constexpr int HALF_PERCENT = 50;          // FamAlcoholHalfDouble: x2 once intoxication x 2 >= maximum, the same as percent >= 50
+constexpr int PAIR_TRIES = 32;            // a random pair's draws before the combo gives way to a single
+
+// The conflict keys of 0x144dcdc30, by the rules' ability classes (the GA_FamSkillEffect blueprints' native parents).
+enum PairKey : uint8_t {
+    DRINK_DRAW = 1 << 0,     // ModifyDrinkDraw: Chaser, Hellspirytus, Seven, Astaquila (HalveFamAlcoholAstequila), Sudden Death, Armageddon
+    TRICK_USE = 1 << 1,      // RestrictTrickUse: Brain Fog, Trick Tax
+    COIN_TIMES = 1 << 2,     // MultiplyCostCoin
+    GLASS_TIMES = 1 << 3,    // MultiplyGlassAlcohol
+    TRICK_SEAL = 1 << 4,     // LockRandomTrickType, SealRandomTricks
+    FACE_DOWN = 1 << 5,      // BlindShuffleTricks
+    HAND_REWRITE = 1 << 6,   // ReplaceRandomTrick, ChangeAllTricksRandom
+};
+uint8_t PairKeys(int iId)
+{
+    switch (iId) {
+    case DOUBLE:
+    case TRIPLE: return COIN_TIMES | GLASS_TIMES;
+    case CHASER:
+    case HELLSPIRYTUS:
+    case SEVEN:
+    case ASTAQUILA:
+    case SUDDEN_DEATH:
+    case ARMAGEDDON: return DRINK_DRAW;
+    case FOG:
+    case TAX: return TRICK_USE;
+    case LIMIT:
+    case PROHIBITION: return TRICK_SEAL;
+    case BLIND: return FACE_DOWN;
+    case CHAOS:
+    case HANGOVER: return HAND_REWRITE;
+    default: return 0;  // Decree, Last Call, Blessing
+    }
+}
 // Astaquila's RequiredUnlockedDrinks (DA_Drink_0120): no soul or script of the data unlocks it, so the gate would never open; it is
 // taken as met [INFERRED].
 constexpr bool ASTAQUILA_UNLOCKED = true;
@@ -132,6 +165,10 @@ const Item *Find(int iId)
 
 bool operator==(const Suggestion &a, const Suggestion &b) { return a.m_iRule == b.m_iRule && a.m_iPartner == b.m_iPartner; }
 
+float FamLevel::Ratio() const { return m_iMax > 0 ? std::clamp(static_cast<float>(m_iIntoxication) / static_cast<float>(m_iMax), 0.0f, 1.0f) : 0.0f; }
+
+bool CanPair(int iRule, int iPartner) { return iRule != iPartner && (PairKeys(iRule) & PairKeys(iPartner)) == 0; }
+
 float Weight(int iLevel, int iId, int iSpecials, int iFamPercent)
 {
     int iCount;
@@ -162,12 +199,14 @@ int PairCost(int iLevel, int iRule, int iPartner)
     return (ChangeCost(iLevel, iRule) + ChangeCost(iLevel, iPartner)) * RANDOM_PAIR_PERCENT / 100;
 }
 
-Suggestion Pick(int iLevel, bool bStrong, int iSpecials, int iFamPercent, const State &inForce, const Suggestion &Not, uint32_t &u32Random)
+Suggestion Pick(int iLevel, bool bStrong, int iSpecials, const FamLevel &fam, const State &inForce, const Suggestion &Not, uint32_t &u32Random)
 {
     struct Option {
         Suggestion m_Suggestion;
         float m_flWeight;
+        bool m_bRandomPair = false;
     };
+    const int iFamPercent = fam.Percent();
     int iCount;
     const Entry *pPool = Pool(iLevel, iCount);
     std::vector<Option> singles, combos;
@@ -175,51 +214,56 @@ Suggestion Pick(int iLevel, bool bStrong, int iSpecials, int iFamPercent, const 
     for (int i = 0; i < iCount; i++)
         if (available(pPool[i].m_iId))
             singles.push_back({{pPool[i].m_iId, NONE, pPool[i].m_iCost}, Scaled(pPool[i].m_flWeight, pPool[i].m_bScaled, iFamPercent)});
-    int iListed;
-    const Combo *pList = Combos(iLevel, iListed);
-    for (int i = 0; i < iListed; i++) {
-        const Combo &combo = pList[i];
-        if (combo.m_iRule == NONE) {
-            // bRandomPair: two different rules of the pool.
-            if (singles.size() >= 2) {
-                size_t a = Roll(u32Random) % singles.size(), b = Roll(u32Random) % (singles.size() - 1);
-                if (b >= a)
-                    b++;
-                int iCost = (singles[a].m_Suggestion.m_iCost + singles[b].m_Suggestion.m_iCost) * RANDOM_PAIR_PERCENT / 100;
-                combos.push_back({{singles[a].m_Suggestion.m_iRule, singles[b].m_Suggestion.m_iRule, iCost}, 1.0f});
-            }
-        } else if (available(combo.m_iRule) && available(combo.m_iPartner)) {
-            float flWeight = bStrong && (combo.m_iRule == ASTAQUILA || combo.m_iPartner == ASTAQUILA) ? 2.0f : 1.0f;
-            combos.push_back({{combo.m_iRule, combo.m_iPartner, combo.m_iCost}, Scaled(flWeight, combo.m_bScaled, iFamPercent)});
-        }
-    }
     // Leave out what is already in force and what was just refused, unless nothing else is left.
     auto same = [&](const Suggestion &s) { return s == Not || (inForce.Any() && s.m_iRule == inForce.m_iRule && s.m_iPartner == inForce.m_iPartner); };
     auto trim = [&](std::vector<Option> &options) {
         std::vector<Option> kept;
         for (const Option &option : options)
-            if (!same(option.m_Suggestion))
+            if (option.m_bRandomPair || !same(option.m_Suggestion))
                 kept.push_back(option);
         if (!kept.empty())
             options = kept;
     };
     trim(singles);
-    trim(combos);
-    float flChance = COMBO_CHANCE[std::clamp(iLevel, 1, 5)];
-    bool bWantCombo = !combos.empty() && static_cast<float>(Roll(u32Random) % 10000u) / 10000.0f < flChance;
-    std::vector<Option> &options = bWantCombo || singles.empty() ? combos : singles;
-    if (options.empty())
-        return {};
-    float flTotal = 0;
-    for (const Option &option : options)
-        flTotal += option.m_flWeight;
-    float flRoll = static_cast<float>(Roll(u32Random) % 100000u) / 100000.0f * flTotal;
-    for (const Option &option : options) {
-        if (flRoll < option.m_flWeight)
-            return option.m_Suggestion;
-        flRoll -= option.m_flWeight;
+    int iListed;
+    const Combo *pList = Combos(iLevel, iListed);
+    for (int i = 0; i < iListed; i++) {
+        const Combo &combo = pList[i];
+        if (combo.m_iRule == NONE) {
+            if (singles.size() >= 2)  // bRandomPair: its two rules are drawn when it is picked
+                combos.push_back({{}, 1.0f, true});
+        } else if (available(combo.m_iRule) && available(combo.m_iPartner)) {
+            float flWeight = bStrong && (combo.m_iRule == ASTAQUILA || combo.m_iPartner == ASTAQUILA) ? 2.0f : 1.0f;
+            combos.push_back({{combo.m_iRule, combo.m_iPartner, combo.m_iCost}, Scaled(flWeight, combo.m_bScaled, iFamPercent)});
+        }
     }
-    return options.back().m_Suggestion;
+    trim(combos);
+    auto weighted = [&](const std::vector<Option> &options) -> const Option & {
+        float flTotal = 0;
+        for (const Option &option : options)
+            flTotal += option.m_flWeight;
+        float flRoll = static_cast<float>(Roll(u32Random) % 100000u) / 100000.0f * flTotal;
+        for (const Option &option : options) {
+            if (flRoll < option.m_flWeight)
+                return option;
+            flRoll -= option.m_flWeight;
+        }
+        return options.back();
+    };
+    float flChance = COMBO_CHANCE[std::clamp(iLevel, 1, 5)] * fam.Ratio();
+    if (!combos.empty() && (singles.empty() || static_cast<float>(Roll(u32Random) % 10000u) / 10000.0f < flChance)) {
+        const Option &combo = weighted(combos);
+        if (!combo.m_bRandomPair)
+            return combo.m_Suggestion;
+        for (int iTry = 0; iTry < PAIR_TRIES; iTry++) {
+            const Suggestion &a = weighted(singles).m_Suggestion, &b = weighted(singles).m_Suggestion;
+            if (CanPair(a.m_iRule, b.m_iRule))
+                return {a.m_iRule, b.m_iRule, (a.m_iCost + b.m_iCost) * RANDOM_PAIR_PERCENT / 100};
+        }
+    }
+    if (singles.empty())
+        return {};
+    return weighted(singles).m_Suggestion;
 }
 
 namespace {
@@ -236,6 +280,17 @@ bool SuggestSeen() { return g_bSuggestSeen; }
 void SetSuggestSeen(bool bSeen) { g_bSuggestSeen = bSeen; }
 
 bool GaugeFull(int iGauge) { return iGauge >= GAUGE_MAX; }
+
+int ResetGauge(State &state, int iGauge)
+{
+    if (!GaugeFull(iGauge) || state.m_iCarry <= 0) {
+        state.m_iCarry = 0;
+        return 0;
+    }
+    int iRefill = std::min(state.m_iCarry, GAUGE_MAX);
+    state.m_iCarry -= iRefill;
+    return iRefill;
+}
 
 int FillGauge(State &state, int iGauge, int iGlasses)
 {
