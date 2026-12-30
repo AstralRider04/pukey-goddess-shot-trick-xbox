@@ -3356,7 +3356,9 @@ Battle *StartBarDrink(const Ui &ui, const EventPack &events, int iRound, int iCo
     SetFemme(*b, FemmeClip::CHEERS, 0);  // Cheers.1frame: her glass held, waiting
     b->m_Results.m_iFemmeGain = 5;  // her reaction is the strong one (Drink.Strong, Result.Strong)
     b->m_Results.m_iPlayerGain = match::Info(match::Drink::HELLMOUTH).m_iAbv;
-    StreamToast(*b, -CHEERS_AT, true);  // the glass held: her first cheers drawing, with the next, read now
+    // The glass held: her first cheers drawing, with the next, read now. The toast's clock at 0 puts that drawing CHEERS_AT ahead,
+    // inside STREAM_AHEAD; at -CHEERS_AT it fell outside and she was not drawn until the pick streamed again.
+    StreamToast(*b, 0, true);
     Go(*b, Phase::BAR);
     return b;
 }
