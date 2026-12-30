@@ -2865,7 +2865,7 @@ void UpdateCheer(Battle &b, const BattleInput &in)
         b.m_Music.m_bStopped = true;
     }
     if (At(b, flPlayerAt)) {
-        if (b.m_M.m_iKissGain > 0)
+        if (b.m_M.m_bKiss)
             SetFill(b, 0, b.m_M.m_Femme);  // Pukey Kiss: his drink shows on his side and counts on hers
         SetFill(b, 1, b.m_M.m_Player);
         b.m_Results.m_aShownAt[1] = b.m_flClock;

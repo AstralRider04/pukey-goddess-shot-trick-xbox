@@ -204,6 +204,31 @@ int main()
         match::DrinkGlasses(m);
         CHECK(m.m_iKissGain == 5 && m.m_Player.m_iIntoxication == 10 && m.m_iDrunk == iDrunk);
         CHECK(m.m_Femme.m_iIntoxication == 16);  // her Hellmouth 1 and his Hellquila 5
+        // The kiss's drink reaches her through Last Call: 15 + 5 is her maximum, so she is set back to maximum - 6.
+        auto kiss = [&m](int iRule, int iPartner, int iFemme, Drink femmeGlass) {
+            m.m_Rule = {};
+            m.m_Rule.m_iRule = iRule;
+            m.m_Rule.m_iPartner = iPartner;
+            m.m_Glasses = {femmeGlass, Drink::HELLQUILA, Drink::HELLMOUTH};
+            m.m_Femme.m_iMax = 20;
+            m.m_Femme.m_iIntoxication = iFemme;
+            m.m_Femme.m_bBusted = m.m_Player.m_bBusted = false;
+            m.m_bKiss = true;
+            return match::DrinkGlasses(m);
+        };
+        kiss(LAST_CALL, NONE, 14, Drink::HELLMOUTH);
+        CHECK(m.m_Femme.m_iIntoxication == 14 && !m.m_Femme.m_bBusted);
+        // Demon's Decree turns the kiss's drink round too: 10 - 1 - 5.
+        kiss(DECREE, NONE, 10, Drink::HELLMOUTH);
+        CHECK(m.m_Femme.m_iIntoxication == 4);
+        // Under Last Call her own glass cannot bust her while the kiss is pending: Water under Decree takes her to 31, 11 over, and
+        // the kiss's -5 brings her to 26, where Last Call sets her back to 14.
+        CHECK(kiss(LAST_CALL, DECREE, 28, Drink::WATER) == match::Outcome::GOING_ON);
+        CHECK(m.m_Femme.m_iIntoxication == 14 && !m.m_Femme.m_bBusted);
+        // Her own glass taking her 11 over waits for the kiss, which judges her at 26 + 5 + 5: an Overkill.
+        kiss(LAST_CALL, NONE, 26, Drink::HELLQUILA);
+        CHECK(m.m_Femme.m_iIntoxication == 36 && m.m_Femme.m_bBusted);
+        m.m_Rule = {};
         // Doping stacks: each use gives a Liver of its rank for each glass, after the glasses' own cards.
         match::Start(m, 0, 12);
         m.m_Glasses = {Drink::HELLMOUTH, Drink::HELLQUILA, Drink::HELLMOUTH};

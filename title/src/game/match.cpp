@@ -434,15 +434,17 @@ Outcome Judged(const Match &match)
 } // namespace
 
 namespace {
-// Femme drinks: under Last Call (OverkillOnlyFinish) reaching her maximum is not a bust unless she is 10 over it; short of that she
-// is set back to maximum - 6.
-void FemmeDrinks(Match &match, int iValue)
+// Femme drinks. Under Last Call her BCS_DrinkResultEffect_OverkillOnly (0x144dd6880) turns a drink that would leave her at her
+// maximum or up to 10 over it into one that leaves her at maximum - 6. A bust-immune drink (0x144dab130) cannot bust her.
+void FemmeDrinks(Match &match, int iValue, bool bBustImmune = false)
 {
-    Drinks(match.m_Femme, iValue);
-    if (rules::LastCall(match.m_Rule) && match.m_Femme.m_bBusted && match.m_Femme.m_iIntoxication - match.m_Femme.m_iMax < rules::OVERKILL_MARGIN) {
-        match.m_Femme.m_bBusted = false;
-        match.m_Femme.m_iIntoxication = std::max(0, match.m_Femme.m_iMax - rules::LAST_CALL_BACK);
-    }
+    Drinker &femme = match.m_Femme;
+    int iAfter = std::max(0, femme.m_iIntoxication + std::clamp(iValue, -99, 99));
+    if (rules::LastCall(match.m_Rule) && iAfter >= femme.m_iMax && iAfter - femme.m_iMax < rules::OVERKILL_MARGIN)
+        iAfter = std::max(0, femme.m_iMax - rules::LAST_CALL_BACK);
+    femme.m_iIntoxication = iAfter;
+    if (!bBustImmune && femme.m_iIntoxication >= femme.m_iMax)
+        femme.m_bBusted = true;
 }
 } // namespace
 
@@ -469,8 +471,9 @@ Outcome DrinkGlasses(Match &match)
 #ifdef _DEBUG
     ForceOverkill(match);
 #endif
-    int iFemmeGain = FemmeGain(match);
-    FemmeDrinks(match, iFemmeGain);
+    // Under Last Call her own glass cannot bust her while his Pukey Kiss is pending: she is judged when the kiss's drink lands.
+    const bool bAwaitsKiss = match.m_bKiss && rules::LastCall(match.m_Rule);
+    FemmeDrinks(match, FemmeGain(match), bAwaitsKiss);
     match.m_FemmeOwn = match.m_Femme;
     match.m_iFemmeGlasses = rules::FillGauge(match.m_Rule, match.m_iFemmeGlasses, match.m_iFemmeGlass2 >= 0 ? 2 : 1);
     int iGain = PlayerGain(match);
@@ -481,10 +484,10 @@ Outcome DrinkGlasses(Match &match)
     if (match.m_bKiss) {
         // Pukey Kiss (BCS_DrinkResultEffect_GiveDeltaAlcohol, queued after its movie in CS_Battle_Trick_PukeyKiss_AfterCheer, so
         // after Double-Fist's halving): the player's result becomes 0 and Femme takes what was above 0.
+        // Its drink reaches her through her own effects (0x144dab980): Demon's Decree's InvertAlcohol, then Last Call's OverkillOnly.
         match.m_iKissGain = std::max(0, iGain);
         iGain = 0;
-        if (match.m_iKissGain > 0)
-            FemmeDrinks(match, match.m_iKissGain);
+        FemmeDrinks(match, rules::FemmeDrinkReduces(match.m_Rule) ? -match.m_iKissGain : match.m_iKissGain);
     }
     Drinks(match.m_Player, iGain);
     match.m_iDrunk += std::max(0, iGain);  // AddRunAlcoholConsumed: the result after its effects (0x144da9b50)
