@@ -358,19 +358,21 @@ constexpr float CHECK_FIRE_HOLD = 1.2f;    // the Check effect's wait before the
 constexpr float COIN_RESULT = 2.0f;        // Heaven or Hell: the coin's face shown once stopped, then the drink changes
 // The spinning coin's 12 drawings over its 18 frames (PF_COINFLIP_A_1212_*); heads on frames 0 to 5 and from 15 (IsCurrentFront?).
 constexpr int COIN_FRAMES = 18, COIN_DRAWINGS[COIN_FRAMES] = {0, 0, 1, 2, 2, 3, 4, 4, 5, 6, 6, 7, 8, 8, 9, 10, 10, 11};
-// The cards' framed clips (DA_SkillItemV2's movie), the sound at their start, their length; m_bCut: bNoFadeOnMovieFinish, no black at
-// the end. A card that picks a glass plays its clip once the glass is picked (its effect waits for Skill.Movie.End), the others at once.
+// The cards' framed clips (DA_SkillItemV2's movie), the sound at their start, how long they show; m_bCut: bNoFadeOnMovieFinish, no black at
+// the end. WB_MainGame_RunSkill ends a clip after its Start animation (2.25 s at a speed of 3 / the clip's whole seconds) and its Finish
+// (1 s), not at the last picture: 0.75 x whole seconds + 1. The coin's clip (1.25 s) is over before that; the kiss has its own script.
+// A card that picks a glass plays its clip once the glass is picked (its effect waits for Skill.Movie.End), the others at once.
 struct CardFilm {
     const char *m_pszName, *m_pszSound;
     float m_flSeconds;
     bool m_bCut;
 };
 constexpr CardFilm CARD_FILMS[match::CARD_KINDS] = {
-    {"card_check", "Trick_Lighter", 3.375f, false},       {"card_twohand", "Trick_TwoHand", 5.958f, false},
-    {"card_icepick", "Trick_IcePick", 3.375f, false},     {"card_pray", "Trick_DemonBlessing", 4.125f, false},
-    {"card_bell", "Trick_Bell", 3.375f, true},            {"card_hammer", "Trick_Hammer", 3.375f, false},
-    {"card_doping", "Trick_Doping", 4.167f, false},       {"card_coin", "Cointoss", 1.25f, false},
-    {"kiss", "T_PLAYER_PUKEYKISS_A_SE", 12.25f, false},    {"card_reset", "Trick_ResetShot", 5.958f, false}};
+    {"card_check", "Trick_Lighter", 3.25f, false},        {"card_twohand", "Trick_TwoHand", 4.75f, false},
+    {"card_icepick", "Trick_IcePick", 3.25f, false},      {"card_pray", "Trick_DemonBlessing", 4.0f, false},
+    {"card_bell", "Trick_Bell", 3.25f, true},             {"card_hammer", "Trick_Hammer", 3.25f, false},
+    {"card_doping", "Trick_Doping", 4.0f, false},         {"card_coin", "Cointoss", 1.25f, false},
+    {"kiss", "T_PLAYER_PUKEYKISS_A_SE", 12.25f, false},    {"card_reset", "Trick_ResetShot", 4.75f, false}};
 constexpr float FILM_OUT = 0.2f, FILM_IN = 0.2f;  // to black before and at the end of a clip, and back (BCS_TrickMovieFadeSubsystem; a guess)
 // The effects on a glass (24 frames a second): the drawing of each frame, -1 an empty one.
 constexpr int8_t THUNDER_FRAMES[] = {0, 1, 2, 2, -1, 3, 3, 4, -1, 5, 6, -1, 7, 7, 8, -1, 9, 9, -1, 10, 10, -1, 11, 11};
@@ -1956,6 +1958,8 @@ void AskFilm(Battle &b, match::Trick trick, float flLead)
     b.m_Film.m_BlackAt.reset();
     b.m_Film.m_StartedAt.reset();
     b.m_Film.m_OverAt.reset();
+    if (trick != match::Trick::PUKEY_KISS)
+        audio::PreloadLine(TrickLine(b.m_M, trick).c_str());  // said the moment the clip is over
 }
 
 bool FilmPlaying(const Battle &b) { return b.m_Film.m_pCard != nullptr && b.m_Film.m_StartedAt && !b.m_Film.m_OverAt; }
@@ -1985,7 +1989,8 @@ bool FilmOver(Battle &b, const BattleInput &in)
     bool bSkip = (in.m_bA || in.m_bB) && b.m_flClock - *b.m_Film.m_StartedAt > 0.3f;
     if (bSkip)
         audio::StopSound(b.m_Film.m_pCard->m_pszSound);
-    if (!skill::Advance(b.m_Film.m_Clip) && !bSkip)
+    bool bShown = skill::Advance(b.m_Film.m_Clip) || b.m_flClock - *b.m_Film.m_StartedAt >= b.m_Film.m_pCard->m_flSeconds;
+    if (!bShown && !bSkip)
         return false;
     skill::Close(b.m_Film.m_Clip);
     b.m_Film.m_OverAt = b.m_flClock;
@@ -2252,15 +2257,18 @@ void UpdateCheck(Battle &b, const BattleInput &in)
     int iGlass = *b.m_Effect.m_Glass;
     switch (card) {
     case match::Trick::CHECK:
+        if (!b.m_Cards.m_bApplied) {
+            Say(b, TrickLine(b.m_M, card));  // PlayPendingTrickReaction: as the clip ends, with the fire
+            b.m_Cards.m_bApplied = true;
+        }
         if (flSince >= CHECK_FIRE_HOLD && !b.m_aGlasses[iGlass].m_bOpen) {
             for (std::optional<int> lit : {b.m_Effect.m_Glass, b.m_Effect.m_OtherGlass})
                 if (lit) {
                     b.m_aGlasses[*lit].m_bOpen = true;  // OpenToPlayer(true, PF_TRICKEFFECT_FIRE_A)
                     b.m_M.m_Opened[static_cast<size_t>(*lit)] = true;
                 }
-            Say(b, TrickLine(b.m_M, match::Trick::CHECK));
         }
-        if (flSince >= static_cast<float>(FIRE_FRAMES) / FIRE_FPS + 0.6f) {
+        if (flSince >= static_cast<float>(FIRE_FRAMES) / FIRE_FPS + 0.6f && CardLineOver(b)) {
             b.m_Effect.m_Glass.reset();
             b.m_Effect.m_OtherGlass.reset();
             b.m_Effect.m_StartedAt.reset();

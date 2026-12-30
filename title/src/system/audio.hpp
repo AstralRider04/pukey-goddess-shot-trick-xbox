@@ -33,6 +33,8 @@ void SetMusicVolume(float flVolume, float flSeconds);
 void PlaySound(const char *pszName, float flGain = 1.0f);
 // Reads a short sound (32 KB or less) ahead of its first play, when nothing else needs the disc. It stays in memory.
 void Preload(const char *pszName);
+// Reads a voice line of any length ahead of its cue, the same way. Its memory is shared: say it within the next few lines.
+void PreloadLine(const char *pszName);
 // For the sound log (sound_log.txt beside the program, in debug builds): a frame that took so long, as the sounds asked for in
 // it were late too.
 void FrameTook(float flSeconds);

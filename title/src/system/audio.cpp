@@ -119,7 +119,7 @@ void OnBufferPlayed(apu::Voice *, void *pContext)
 }
 
 struct Command {
-    enum Type { MUSIC, STOP_MUSIC, VOLUME, SOUND, STOP_SOUND, PRELOAD } m_Type;
+    enum Type { MUSIC, STOP_MUSIC, VOLUME, SOUND, STOP_SOUND, PRELOAD, PRELOAD_LINE } m_Type;
     std::string m_Name;
     float m_flA = 0, m_flB = 0;
     bool m_bLoop = true;
@@ -627,6 +627,10 @@ void Run(const Command &command)
         if (!InMemory(command.m_Name))
             (void)LoadSound(command.m_Name, true);
         break;
+    case Command::PRELOAD_LINE:
+        if (!InMemory(command.m_Name))
+            (void)LoadSound(command.m_Name);
+        break;
     }
 }
 
@@ -683,6 +687,7 @@ int Main(void *)
                 }
                 break;
             case Command::PRELOAD:
+            case Command::PRELOAD_LINE:
                 ahead.push_back(std::move(order));
                 break;
             default:
@@ -853,6 +858,11 @@ void PlaySound(const char *pszName, float flGain)
 void Preload(const char *pszName)
 {
     Post({Command::PRELOAD, pszName});
+}
+
+void PreloadLine(const char *pszName)
+{
+    Post({Command::PRELOAD_LINE, pszName});
 }
 
 void FrameTook(float flSeconds)
