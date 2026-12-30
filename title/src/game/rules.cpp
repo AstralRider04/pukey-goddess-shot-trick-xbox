@@ -102,9 +102,6 @@ uint8_t PairKeys(int iId)
     default: return 0;  // Decree, Last Call, Blessing
     }
 }
-// Astaquila's RequiredUnlockedDrinks (DA_Drink_0120): no soul or script of the data unlocks it, so the gate would never open; it is
-// taken as met [INFERRED].
-constexpr bool ASTAQUILA_UNLOCKED = true;
 
 // The rates of the bottle rules (percent), from GA_FamSkillEffect_Chaser / _HellSpiritus's AdditionalTransformRules.
 constexpr int CHASER_WATER_RATE = 30;
@@ -144,11 +141,12 @@ const Combo *Combos(int iLevel, int &iCount)
     }
 }
 
-bool Available(int iId, int iSpecials, int iFamPercent)
+// The item's requirements (0x144dcda50, 0x144dce0f0).
+bool Available(int iId, const Unlocks &unlocks, int iFamPercent)
 {
     const Item *pItem = Find(iId);
-    return pItem != nullptr && pItem->m_bEnabled && iSpecials >= pItem->m_iSpecialsNeeded && iFamPercent >= pItem->m_iFamPercent &&
-           (iId != ASTAQUILA || ASTAQUILA_UNLOCKED);
+    return pItem != nullptr && pItem->m_bEnabled && unlocks.m_iSpecials >= pItem->m_iSpecialsNeeded && iFamPercent >= pItem->m_iFamPercent &&
+           (iId != ASTAQUILA || unlocks.m_bAstaquilaDrink);
 }
 
 float Scaled(float flWeight, bool bScaled, int iFamPercent) { return bScaled && iFamPercent >= HALF_PERCENT ? flWeight * 2 : flWeight; }
@@ -175,7 +173,7 @@ float Weight(int iLevel, int iId, int iSpecials, int iFamPercent)
     const Entry *pPool = Pool(iLevel, iCount);
     for (int i = 0; i < iCount; i++)
         if (pPool[i].m_iId == iId)
-            return Available(iId, iSpecials, iFamPercent) ? Scaled(pPool[i].m_flWeight, pPool[i].m_bScaled, iFamPercent) : 0.0f;
+            return Available(iId, Unlocks{iSpecials, true}, iFamPercent) ? Scaled(pPool[i].m_flWeight, pPool[i].m_bScaled, iFamPercent) : 0.0f;
     return 0.0f;
 }
 
@@ -199,7 +197,7 @@ int PairCost(int iLevel, int iRule, int iPartner)
     return (ChangeCost(iLevel, iRule) + ChangeCost(iLevel, iPartner)) * RANDOM_PAIR_PERCENT / 100;
 }
 
-Suggestion Pick(int iLevel, bool bStrong, int iSpecials, const FamLevel &fam, const State &inForce, const Suggestion &Not, uint32_t &u32Random)
+Suggestion Pick(int iLevel, bool bStrong, const Unlocks &unlocks, const FamLevel &fam, const State &inForce, const Suggestion &Not, uint32_t &u32Random)
 {
     struct Option {
         Suggestion m_Suggestion;
@@ -210,7 +208,7 @@ Suggestion Pick(int iLevel, bool bStrong, int iSpecials, const FamLevel &fam, co
     int iCount;
     const Entry *pPool = Pool(iLevel, iCount);
     std::vector<Option> singles, combos;
-    auto available = [&](int iId) { return Available(iId, iSpecials, bStrong && iId == ASTAQUILA ? 100 : iFamPercent); };
+    auto available = [&](int iId) { return Available(iId, unlocks, bStrong && iId == ASTAQUILA ? 100 : iFamPercent); };
     for (int i = 0; i < iCount; i++)
         if (available(pPool[i].m_iId))
             singles.push_back({{pPool[i].m_iId, NONE, pPool[i].m_iCost}, Scaled(pPool[i].m_flWeight, pPool[i].m_bScaled, iFamPercent)});

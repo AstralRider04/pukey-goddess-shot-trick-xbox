@@ -154,6 +154,8 @@ void SetChallengeRound(int iRound);
 // The [Strong] difficulty (DA_MainGameRule.HardModifiers): Femme's maximum 1.5 times as high, more experience for each LEVEL, Astaquila at any time. The
 // challenge is always so (0x144e0ab30).
 void SetStrong(bool bOn);
+// The Goddess Fragment held: its UnlockDrinksOnFirstGrant unlocked DA_Drink_0120, which the Astaquila rule requires.
+void SetAstaquilaDrink(bool bUnlocked);
 bool Strong();
 // The highest block of rounds (InternalLevel, 1 to 12) with a match won in it: the next block's first match is against level 4's Femme. The PC raises it as
 // the match starts and keeps that match's answer until it is won; a loss starts the challenge afresh, so raising it at the win is the same.

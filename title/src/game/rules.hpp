@@ -52,6 +52,12 @@ struct Item {
 };
 const Item *Find(int iId);
 
+// What the player has unlocked that the rules' requirements read (0x144dce0f0).
+struct Unlocks {
+    int m_iSpecials = 0;             // RequiredUnlockedSpecialDrinkCount: special drinks unlocked that the deck can deal
+    bool m_bAstaquilaDrink = false;  // Astaquila's RequiredUnlockedDrinks, DA_Drink_0120: the Goddess Fragment's UnlockDrinksOnFirstGrant
+};
+
 // Femme's intoxication as the suggestion is made.
 struct FamLevel {
     int m_iIntoxication = 0;
@@ -88,8 +94,9 @@ struct State {
 // The rule in force (and `Not`, the one just refused) are left out while another is left.
 // `bStrong` (match::Strong): HardModifiers lets Astaquila come whatever her intoxication, and doubles the weight of the combos
 // with it.
-Suggestion Pick(int iLevel, bool bStrong, int iUnlockedSpecials, const FamLevel &fam, const State &inForce, const Suggestion &Not, uint32_t &u32Random);
-// The rules a level can suggest, for the host check: weight of each, 0 for one not available.
+Suggestion Pick(int iLevel, bool bStrong, const Unlocks &unlocks, const FamLevel &fam, const State &inForce, const Suggestion &Not, uint32_t &u32Random);
+// The rules a level can suggest, for the host check: weight of each, 0 for one not available (the Astaquila drink taken as
+// unlocked).
 float Weight(int iLevel, int iId, int iUnlockedSpecials, int iFamPercent = 0);
 // A pair's change cost: the listed one, else the random pair's: the sum of its rules' x RandomFamSkillPairCostPercent (70, the
 // level class's default, 0x144de69bc) / 100.

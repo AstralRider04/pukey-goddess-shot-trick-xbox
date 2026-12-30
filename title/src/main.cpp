@@ -1556,6 +1556,7 @@ restart:  // the title again after a game over
 #else
                 const uint32_t u32Seed = static_cast<uint32_t>(now);
 #endif
+                match::SetAstaquilaDrink(search.m_bHasFragment);
                 if (search.m_State == SearchState::BAR_DRINK) {
                     pBattle = StartBarDrink(ui, events, iRound, iCoins, u32Seed);
                 } else {

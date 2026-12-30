@@ -40,7 +40,7 @@ int main()
         std::map<int, int> seen;
         uint32_t u32Random = 12345;
         for (int i = 0; i < 20000; i++) {
-            Suggestion s = Pick(1, false, 0, FamLevel{0, 100}, State{}, Suggestion{}, u32Random);
+            Suggestion s = Pick(1, false, Unlocks{0, true}, FamLevel{0, 100}, State{}, Suggestion{}, u32Random);
             CHECK(s.m_iPartner == NONE && s.m_iCost == ChangeCost(1, s.m_iRule));
             seen[s.m_iRule]++;
         }
@@ -52,12 +52,12 @@ int main()
         force.m_iRule = DOUBLE;
         Suggestion refused{HELLSPIRYTUS, NONE, 100};
         for (int i = 0; i < 2000; i++)
-            CHECK(Pick(1, false, 0, FamLevel{0, 100}, force, refused, u32Random).m_iRule == CHASER);
+            CHECK(Pick(1, false, Unlocks{0, true}, FamLevel{0, 100}, force, refused, u32Random).m_iRule == CHASER);
         // Level 2 at her maximum: combos about 40% of the time (the first five listed, the random pair), always two rules with
         // no conflict key in common. At half her maximum, half as often; sober, never.
         int iPairs = 0, iTotal = 20000;
         for (int i = 0; i < iTotal; i++) {
-            Suggestion s = Pick(2, false, 0, FamLevel{40, 40}, State{}, Suggestion{}, u32Random);
+            Suggestion s = Pick(2, false, Unlocks{0, true}, FamLevel{40, 40}, State{}, Suggestion{}, u32Random);
             CHECK(s.m_iRule != NONE);
             if (s.m_iPartner != NONE) {
                 iPairs++;
@@ -67,11 +67,11 @@ int main()
         CHECK(std::abs(iPairs - 8000) < 500);
         iPairs = 0;
         for (int i = 0; i < iTotal; i++)
-            iPairs += Pick(2, false, 0, FamLevel{20, 40}, State{}, Suggestion{}, u32Random).m_iPartner != NONE;
+            iPairs += Pick(2, false, Unlocks{0, true}, FamLevel{20, 40}, State{}, Suggestion{}, u32Random).m_iPartner != NONE;
         CHECK(std::abs(iPairs - 4000) < 400);
         iPairs = 0;
         for (int i = 0; i < 4000; i++)
-            iPairs += Pick(4, false, 0, FamLevel{0, 40}, State{}, Suggestion{}, u32Random).m_iPartner != NONE;
+            iPairs += Pick(4, false, Unlocks{0, true}, FamLevel{0, 40}, State{}, Suggestion{}, u32Random).m_iPartner != NONE;
         CHECK(iPairs == 0);
         CHECK(!CanPair(DOUBLE, TRIPLE) && !CanPair(CHASER, SUDDEN_DEATH) && !CanPair(ASTAQUILA, ARMAGEDDON) && !CanPair(FOG, TAX) &&
               !CanPair(CHAOS, HANGOVER) && !CanPair(LIMIT, LIMIT) && CanPair(TRIPLE, LIMIT) && CanPair(LAST_CALL, BLESSING) && CanPair(DECREE, ASTAQUILA));
@@ -156,7 +156,7 @@ int main()
         for (int iLevel = 2; iLevel <= 4; iLevel++) {
             uint32_t u32Random = 77u + static_cast<uint32_t>(iLevel);
             for (int i = 0; i < 4000; i++) {
-                Suggestion s = Pick(iLevel, false, 2, FamLevel{60, 100}, State{}, Suggestion{}, u32Random);
+                Suggestion s = Pick(iLevel, false, Unlocks{2, true}, FamLevel{60, 100}, State{}, Suggestion{}, u32Random);
                 if (s.m_iPartner != NONE && !(iLevel == 2 && ((s.m_iRule == SUDDEN_DEATH && s.m_iPartner == CHAOS) || (s.m_iRule == CHAOS && s.m_iPartner == SUDDEN_DEATH))))  // level 2's Sudden Death + Chaos is listed at 210, not 140
                     CHECK(s.m_iCost == PairCost(iLevel, s.m_iRule, s.m_iPartner) && s.m_iCost == (ChangeCost(iLevel, s.m_iRule) + ChangeCost(iLevel, s.m_iPartner)) * 7 / 10);
             }
@@ -168,7 +168,7 @@ int main()
             uint32_t u32Random = 4242u + static_cast<uint32_t>(iLevel);
             int iPairs = 0, iTotal = 20000;
             for (int i = 0; i < iTotal; i++) {
-                Suggestion s = Pick(iLevel, false, 0, FamLevel{60, 100}, State{}, Suggestion{}, u32Random);
+                Suggestion s = Pick(iLevel, false, Unlocks{0, true}, FamLevel{60, 100}, State{}, Suggestion{}, u32Random);
                 CHECK(s.m_iRule != NONE);
                 CHECK(s.m_iRule != SEVEN && s.m_iRule != CHAOS && s.m_iRule != BLIND && s.m_iRule != PROHIBITION && s.m_iPartner != BLIND && s.m_iPartner != CHAOS);
                 CHECK(Weight(iLevel, s.m_iRule, 0, 60) > 0 && (s.m_iPartner == NONE || Weight(iLevel, s.m_iPartner, 0, 60) > 0) && s.m_iRule != s.m_iPartner);
@@ -188,7 +188,7 @@ int main()
             uint32_t u32Random = 99;
             const int N = 40000;
             for (int i = 0; i < N; i++)
-                seen[Pick(5, false, 0, FamLevel{60, 100}, State{}, Suggestion{}, u32Random).m_iRule]++;
+                seen[Pick(5, false, Unlocks{0, true}, FamLevel{60, 100}, State{}, Suggestion{}, u32Random).m_iRule]++;
             float flSum = 1 + 1 + 1 + 1 + 1.5f + 1.5f + 2 * 1.0f + 1.5f + 2.0f + 1.5f;  // 2 8 9 11 12 | 19 13 | 14 (doubled) | 15 | 6 | 17
             flSum = 1 + 1 + 1 + 1 + 1 + 1.5f + 1.5f + 2.0f + 1.5f + 2.0f + 1.5f;
             CHECK(std::abs(seen[ASTAQUILA] - static_cast<int>(N * 2.0f / flSum)) < 700);
@@ -197,7 +197,14 @@ int main()
             // Below half her maximum there is no Astaquila.
             int iAstaquila = 0;
             for (int i = 0; i < 4000; i++)
-                iAstaquila += Pick(5, false, 0, FamLevel{30, 100}, State{}, Suggestion{}, u32Random).m_iRule == ASTAQUILA;
+                iAstaquila += Pick(5, false, Unlocks{0, true}, FamLevel{30, 100}, State{}, Suggestion{}, u32Random).m_iRule == ASTAQUILA;
+            CHECK(iAstaquila == 0);
+            // Without the Goddess Fragment's drink there is no Astaquila, [Strong] or not.
+            for (int i = 0; i < 4000; i++) {
+                iAstaquila += Pick(5, false, Unlocks{0, false}, FamLevel{60, 100}, State{}, Suggestion{}, u32Random).m_iRule == ASTAQUILA;
+                Suggestion s = Pick(4, true, Unlocks{0, false}, FamLevel{90, 100}, State{}, Suggestion{}, u32Random);
+                iAstaquila += s.m_iRule == ASTAQUILA || s.m_iPartner == ASTAQUILA;
+            }
             CHECK(iAstaquila == 0);
         }
     }

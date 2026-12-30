@@ -51,6 +51,7 @@ constexpr int LATE_REROLL_FROM = 11, LATE_REROLL_COST = 60;  // RerollCostBaseOv
 int g_iStoryLevel = 1;
 int g_iChallengeRound = 1;
 bool g_bStrong = false;
+bool g_bAstaquilaDrink = false;  // DA_Drink_0120 unlocked: the Goddess Fragment is held
 // DT_PlayerLevelStatus.XPToThisLevelHard of LEVEL 2 to 20.
 constexpr int STRONG_TO_NEXT[PLAYER_LEVELS - 1] = {33, 38, 44, 50, 57, 64, 71, 79, 87, 96, 105, 114, 124, 134, 145, 156, 167, 179, 191};
 int g_iChallengeBlock = 1;  // ChallengeMaxStartedInternalLevel
@@ -133,6 +134,7 @@ PlayerStatus StatusAt(int iLevel)
 }
 int MaxExperience() { return ExperienceFor(PLAYER_LEVELS); }
 void SetStrong(bool bOn) { g_bStrong = bOn; }
+void SetAstaquilaDrink(bool bUnlocked) { g_bAstaquilaDrink = bUnlocked; }
 bool Strong() { return g_bStrong || g_iStoryLevel == CHALLENGE; }
 
 int ExperienceFor(int iLevel)
@@ -805,7 +807,8 @@ rules::Suggestion SuggestRule(Match &match, const rules::Suggestion &refused)
 {
     rules::FamLevel fam{match.m_Femme.m_iIntoxication, match.m_Femme.m_iMax};
     // (the list is the table level's, GetGameLevelData(GetFamTableGameLevel))
-    return rules::Pick(TableLevel(), Strong(), souls::UnlockedSpecials(), fam, match.m_Rule, refused, match.m_u32Random);
+    rules::Unlocks unlocks{souls::UnlockedSpecials(), g_bAstaquilaDrink};
+    return rules::Pick(TableLevel(), Strong(), unlocks, fam, match.m_Rule, refused, match.m_u32Random);
 }
 
 void ApplyRule(Match &match, const rules::Suggestion &suggestion)
