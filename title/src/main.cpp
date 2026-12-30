@@ -1633,7 +1633,7 @@ restart:  // the title again after a game over
                             int iOldLevel = match::PlayerLevel();
                             iExperience = std::min(iExperience + iDrunk, match::MaxExperience());
                             match::SetPlayerLevel(match::LevelAt(iExperience));
-                            match::GainLivesForLevel(iOldLevel);  // a level gained gives its extra candles (inferred)
+                            match::GainLivesForLevel(iOldLevel);  // a level gained gives its extra candles (0x144e054d0)
                         }
                         // The third win of level 3 and of level 4 have their own scenes (CS_EVENT_110_00, CS_EVENT_230_00).
                         // (CS_EVENT_GoddessFragment_00 follows the first of them without a second vomit.)

@@ -50,7 +50,7 @@ constexpr int STRONG = 5;   // a drink of 5 or more is strong: her strong drink 
 constexpr int HAND_MAX = 12;       // the most the hand holds while over its limit (the drawing's slots)
 constexpr int BUFF_MAX = 8;        // Demon's Liver / Bad Buzz cards waiting
 constexpr int DRAW_MAX = 8;        // the cards one draw can give (a card or two, a Demon's Liver and Checks for each glass)
-constexpr int DISCARD_COINS = 20;  // HandDiscardCoinPerCard: coins for each card given up over the limit [INF: paid out]
+constexpr int DISCARD_COINS = 20;  // HandDiscardCoinPerCard: coins for each card given up over the limit, paid out as a gain (0x144e09780)
 
 // A soul swallowed in the bar, for the next round only (the DA_Soul_Common_*): see souls.hpp. The first four keep their numbers.
 enum class Soul : uint8_t { NONE, DRUNKARD, BLESSED, MISER, REJECTION };
@@ -70,8 +70,9 @@ int LevelAt(int iExperience);
 void SetPlayerLevel(int iLevel);
 int PlayerLevel();
 // The player's lives (LP, the candles): StatusAt(iLevel).m_iLives at most. A loss with one left costs it
-// (CS_Battle_Lose); with none, it is CS_EVENT_020_00. They are full at a New Game or a retry, and a level gained
-// adds the lives it gives [INF: the PC's native ResetLP / AddLP / SetLP callers were not read].
+// (CS_Battle_Lose; DecreaseLP in GA_SearchMode_Player_StartFromLose); with none, it is CS_EVENT_020_00. They are full at a New
+// Game (0x144e106f0, applying the level row 0x144e05e50), a loaded save keeps its own clamped to the most (0x144e11a60), and a
+// level gained adds what the new most rose by (0x144e054d0).
 int Lives();
 void SetLives(int iLives);
 void RefillLives();
@@ -127,7 +128,12 @@ struct Match {
     bool m_bBell = false;     // ... decided (taken at her pick)
     bool m_bHalve = false;    // Double-Fist at rank 2 or more: the player's gain from both glasses halved
     bool m_bBreakthrough = false;  // a glass smashed: the player no longer picks
-    int m_iDoping = -1;       // Doping's rank: a Demon's Liver of that level for each glass drunk (-1: not used)
+    // Doping (BP_SkillEffect_AddDrawCardByAlcoh), each use: on the player's next drink a Demon's Liver of its rank for each glass
+    // drunk, queued after Breakthrough's Checks. The card has no limit on uses in a turn.
+    struct Dopings {
+        std::array<int, HAND_MAX> m_aRank{};
+        int m_iCount = 0;
+    } m_Dopings;
     int m_iBreakChecks = 0;   // Checks to draw this turn (Breakthrough, Resetting Shot's are given at once)
     bool m_bKiss = false;     // Pukey Kiss: this turn's gain goes to Femme after the cheer
     int m_iKissRank = 0;
@@ -237,7 +243,7 @@ void PayRuleChange(Match &match, const rules::Suggestion &suggestion);
 // Coins for a win or a draw: 2 x both intoxications, plus 5 a point of her overflow on an overkill (>= 10 over).
 int VictoryCoins(const Match &match);
 bool FemmeOverkill(const Match &match);
-// The player's own overkill (TripDeath): over the maximum by OVERKILL_MARGIN or more. [INF: the mirror of Femme's]
+// The player's own overkill (TripDeath): busted and over the maximum by OVERKILL_MARGIN or more (0x144df4960).
 bool PlayerOverkill(const Match &match);
 
 // Femme's phase, 0 (her normal face) to 4 (all of level 4), which picks her idle drawing and her voice lists: the output column

@@ -142,6 +142,70 @@ int main()
         match::Start(m, 1, 8);
         CHECK(!m.m_Rule.Any() && m.m_iFemmeGlasses == 0 && m.m_Rule.m_iCarry == 0);
     }
+    // ---- The drink as the PC's native code works it (CalcDrinkDeckBonus, the drink function, the draw) ----
+    {
+        using match::Drink;
+        using match::Trick;
+        match::Match m;
+        match::SetLevel(1);
+        match::Start(m, 0, 11);
+        // The bonus counts alike bottles by Alcohol: Hellquila and Satavodka are both 5.
+        m.m_Bottles = {Drink::HELLQUILA, Drink::SATAVODKA, Drink::HELLMOUTH};
+        match::Bonus bonus = match::DeckBonus(m);
+        CHECK(bonus.m_iBase == 11 && bonus.m_iSpecial == 1 && bonus.m_iCoins == 24);  // (11 + 5) x 1.5
+        // The deal shows the highest Alcohol first, then the lower DrinkID.
+        for (int i = 0; i < 200; i++) {
+            match::DealBottles(m);
+            for (int j = 0; j + 1 < match::BOTTLES; j++) {
+                int iA = match::BottleAbv(m, m.m_Bottles[j]), iB = match::BottleAbv(m, m.m_Bottles[j + 1]);
+                CHECK(iA > iB || (iA == iB && m.m_Bottles[j] <= m.m_Bottles[j + 1]));
+            }
+        }
+        // The buffs go on each glass, then Double-Fist's halving on the total.
+        m.m_Glasses = {Drink::HELLQUILA, Drink::HELLQUILA, Drink::WATER};
+        m.m_GlassMultiplier = {1, 1, 1};
+        m.m_iPlayerGlass = 0;
+        m.m_iPlayerGlass2 = 1;
+        m.m_bHalve = true;
+        match::AddBuff(m, Trick::BUZZ_2);
+        CHECK(match::PlayerGain(m) == 7);  // (5 + 2) + (5 + 2), halved
+        // Water takes only what raises it.
+        m.m_iPlayerGlass = 2;
+        m.m_iPlayerGlass2 = -1;
+        m.m_bHalve = false;
+        match::AddBuff(m, Trick::LIVER_3);
+        CHECK(match::PlayerGain(m) == -1);  // -3 + 2, the Liver passed over
+        // Any other glass is floored at 0.
+        m.m_Glasses[2] = Drink::HELLMOUTH;
+        CHECK(match::PlayerGain(m) == 0);  // 1 + 2 - 3
+        // Pukey Kiss: the result goes to Femme, and the player's drunk total gains nothing.
+        m.m_iBuffCount = 0;
+        m.m_Glasses = {Drink::HELLMOUTH, Drink::HELLQUILA, Drink::HELLMOUTH};
+        m.m_iFemmeGlass = 0;
+        m.m_iPlayerGlass = 1;
+        m.m_Femme.m_iMax = m.m_Player.m_iMax = 99;
+        m.m_Femme.m_iIntoxication = m.m_Player.m_iIntoxication = 10;
+        m.m_bKiss = true;
+        int iDrunk = m.m_iDrunk;
+        match::DrinkGlasses(m);
+        CHECK(m.m_iKissGain == 5 && m.m_Player.m_iIntoxication == 10 && m.m_iDrunk == iDrunk);
+        CHECK(m.m_Femme.m_iIntoxication == 16);  // her Hellmouth 1 and his Hellquila 5
+        // Doping stacks: each use gives a Liver of its rank for each glass, after the glasses' own cards.
+        match::Start(m, 0, 12);
+        m.m_Glasses = {Drink::HELLMOUTH, Drink::HELLQUILA, Drink::HELLMOUTH};
+        m.m_iPlayerGlass = 0;
+        m.m_iPlayerGlass2 = 1;
+        m.m_Player.m_iIntoxication = 50;
+        m.m_iCoins = 999;
+        match::UseDoping(m);
+        CHECK(match::CanUseTrick(m, Trick::DOPING));
+        match::UseDoping(m);
+        Trick aCards[match::DRAW_MAX];
+        Drink aFrom[match::DRAW_MAX];
+        CHECK(match::DrawCards(m, aCards, aFrom) == 6);
+        for (int i = 2; i < 6; i++)
+            CHECK(aCards[i] >= Trick::LIVER_1 && aCards[i] <= Trick::LIVER_4);
+    }
     // ---- Levels 3 to 5 and the rules they bring (DA_GameLevel_03 to _05, DA_FamSkillItem_0002 to 0019) ----
     {
         // The pools: weights and costs as the data has them. Astaquila needs her at half her maximum, Last Call's weight doubles there.

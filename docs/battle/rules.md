@@ -82,7 +82,7 @@ Class-default `NextStateAbilityClass` [BP CDO of each GA]: Start -> PlayDrinkToB
 | Femme rule gauge max | 3 | same (+0x1f8) |
 | Overkill margin | 10 | same (+0xec) |
 | Overkill coins per excess intoxication | 5 | same (+0xf0) |
-| Hand-discard coins per card | 20 | same (+0xe8) |
+| Hand-discard coins per card | 20 | same (+0xe8); paid for each card given up, through the coin gain multipliers [NAT 0x144e09780] |
 | Reroll base cost | 10 | `BCS_GameLevelDataAsset` ctor 0x144de6870 (+0x50), per-round override 0 = use base |
 | Victory coin multiplier | 2 | same (+0x54) |
 
@@ -119,7 +119,7 @@ Every drink has `AdditionalSkills` = SkillItemV2_0001 (weight 70), _0002 (20), _
 
 ## 4. Bottle stage and glass pouring: PlayDrinkToBoard
 
-Each turn the game builds a **drink deck** of bottles and shows three of them (`BP_DrinkBoard`: spawns `BP_Drink` at `Point00..02` from `Drink Options`, which are `DrinkDeck[0..2]` sorted by `GetSortedDrinks`) [BP BP_DrinkBoard 1441-2887].
+Each turn the game builds a **drink deck** of bottles and shows three of them (`BP_DrinkBoard`: spawns `BP_Drink` at `Point00..02` from `Drink Options`, which are `DrinkDeck[0..2]` sorted by `GetSortedDrinks`: the highest `Alcohol` first, then the lower `DrinkID` [NAT 0x144dea0f0]) [BP BP_DrinkBoard 1441-2887].
 
 `SetupDrinkDeck` [NAT 0x144df7710]:
 
@@ -188,8 +188,13 @@ Then the three poured glasses are the three bottles, **added in sorted order** v
 ```
 for each glass i: v_i = clamp(trunc(ABV_i x mult_i), -99, 99)            // stored on the drink
 tpDelta = sum of drink.TP                                                // goes to TotalTP below
-apply per-glass effects (Demon's Liver / Bad Buzz style modifiers), then sum
-apply whole-drink effects to the sum
+for each glass i: r_i = v_i, then each AddAlcohol effect (Demon's Liver -N / Bad Buzz +N, BP_DrinkResultEffect_AddAlcohol: r + Value)
+                 in turn; a glass with bIgnorePerGlassAlcoholEffects (Water) keeps only a step that raises it, any other glass
+                 is then floored at 0; clamp -99..99                                    [NAT 0x144da9910]
+sum = sum of r_i
+then each other DrinkResultEffect in list order, OverkillOnly moved last:            [NAT 0x144dd6a00]
+  Double-Fist's BP_DrinkResultEffect_MultiplyAlco: sum > 0 ? trunc(sum x 0.5) : sum
+  Pukey Kiss's BCS_DrinkResultEffect_GiveDeltaAlcohol: keeps max(0, sum) for Femme, sum = 0   [NAT 0x144dabbf0, 0x144dabce0]
 LastDrinkAlcoholPower = (sum >= 5) ? Strong : Weak
 AlcoholPrevious = AlcoholCurrent
 AlcoholCurrent  = max(0, AlcoholCurrent + sum)
@@ -225,6 +230,9 @@ coins = VictoryCoinMultiplier(2) x (player.AlcoholCurrent + femme.AlcoholCurrent
 if IsFamOverkill: coins += OverkillCoinPerAlcohol(5) x femme.AlcoholOverflow
 then x coin multipliers, clamp to [0, 2147483647]
 IsFamOverkill = femme.AlcoholOverflow >= max(1, OverkillAlcoholMargin(10)) and not player.bBusted   [NAT 0x144df26b0]
+player overkill (TripDeath's flag) = player.bBusted and player.AlcoholOverflow >= max(1, OverkillAlcoholMargin)   [NAT 0x144df4960]
+TripDeath (BCS_ChobiCondition_TripDeath, CS_Search_DoorToBar): that flag, then a roll under TripDeathChance 0.5, or
+TripDeathChanceAfterAchieved 0.05 once TripDeathEndingID 5 is reached   [NAT 0x144d92b70, defaults 0x144de82fe]
 ```
 
 With Femme max 6, overkill needs her at 16 or more, which two base glasses (max 5 each, one per turn) cannot do.
@@ -241,7 +249,7 @@ With Femme max 6, overkill needs her at 16 or more, which two base glasses (max 
 
 ## 8. Trick cards ("Drunken Deception"), skill items
 
-**Draw** [BP DrawCard + DA]: after each non-bust turn, for each drink the player drank, one card from that drink's `AdditionalSkills` (weights 70/20/10 = Check / Double-Fist / Cool Off; `RandomDrawRate`, with `HandCountDrawDecay` 0.7 for the 2nd and 3rd cards). A special drink also gives its fixed card. Hand limit from the level table (LEVEL 1: 2); over the limit enters discard mode for `HandDiscardCoinPerCard` (20 coins) [NAT].
+**Draw** [BP DrawCard + DA]: after each non-bust turn, for each drink the player drank, one card from that drink's `AdditionalSkills` (weights 70/20/10 = Check / Double-Fist / Cool Off; `RandomDrawRate`, with `HandCountDrawDecay` 0.7 for the 2nd and 3rd cards). A special drink also gives its fixed card. Hand limit from the level table (LEVEL 1: 2); over the limit enters discard mode for `HandDiscardCoinPerCard` (20 coins) [NAT]. Then every card of each `DrawCardEffects` entry, in order: Breakthrough's Checks (queued as it is used), then each Doping's Livers (queued at the drink); the list is then cleared [BP GA_MainGameState_DrawCard].
 
 **Starting hand [INF]:** `GetInitialActiveTrickCount` = `min(5, TrickCount + bonus)` [NAT 0x144d1faf0] and `DT_PlayerLevelStatus` `TrickCount` is 0 at LEVEL 1, so the first turn has **no cards** and `SelectTrickCard` ends immediately. `InitialCurrentSkillItemCount = 3` in the rule asset (probably the three always-unlocked card types) is not a starting hand.
 
@@ -250,14 +258,14 @@ With Femme max 6, overkill needs her at 16 or more, which two base glasses (max 
 | ID | Name | Required intoxication (rank 1) | Effect (from `SYS_00TRK_*` text, behaviour INF) |
 |---|---|---|---|
 | 1 | Check | 1 | light a fire to reveal one unopened glass |
-| 2 | Double-Fist | 2 | player drinks two glasses (tag `Drink.Twice.Player`) |
+| 2 | Double-Fist | 2 | player drinks two glasses (tag `Drink.Twice.Player`); `ReduceAlcoholResultRandom` may queue `BP_DrinkResultEffect_MultiplyAlco` x0.5 on the total |
 | 3 | Cool Off | 2 | reduce own intoxication by 8, max by 3 (`ReduceAlcohol` state) |
 | 4 | Demon's Blessing | 10 | multiply one glass's ABV |
 | 5 | Bell of Confusion | 10 | Femme drinks two glasses |
 | 6 | Breakthrough | 2 | smash a glass |
-| 7 | Doping | 1 | Demon's Liver: reduces intoxication gained |
+| 7 | Doping | 1 | `AddDrawCardByAlcoh`: on the player's next drink, one Demon's Liver of its rank for each glass (`GetLastDrink`), queued in `DrawCardEffects`; each use queues its own, so two in a turn stack |
 | 8 | Heaven or Hell | 2 | coin flip turns a glass into Water or Hellspirytus |
-| 9 | Pukey Kiss | max - 4 | move intoxication onto Femme (`CS_Battle_Trick_PukeyKiss_AfterCheer`) |
+| 9 | Pukey Kiss | max - 4 | move intoxication onto Femme (`CS_Battle_Trick_PukeyKiss_AfterCheer`): the player's whole result, after the halving, goes to her, so the player's `TotalAlcoholConsumed` gains nothing from that drink |
 | 10 | Resetting Shot | 2 | rerolls the hand |
 | 101-104 / 201-204 | Demon's Liver -1..-4 / Bad Buzz +1..+4 | | modifiers on gain, last 2 turns |
 

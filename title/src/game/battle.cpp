@@ -2444,7 +2444,7 @@ void UpdateDraw(Battle &b, const BattleInput &in)
             for (int i = b.m_M.m_iHandCount - 1; i >= 0; i--)
                 if (b.m_Draw.m_aMarked[i]) {
                     match::RemoveTrick(b.m_M, i);
-                    b.m_M.m_iCoins = std::min(999, b.m_M.m_iCoins + match::Gained(b.m_M, match::DISCARD_COINS));
+                    b.m_M.m_iCoins = std::min(match::MAX_COINS, b.m_M.m_iCoins + match::Gained(b.m_M, match::DISCARD_COINS));
                 }
             for (bool &bMark : b.m_Draw.m_aMarked)
                 bMark = false;

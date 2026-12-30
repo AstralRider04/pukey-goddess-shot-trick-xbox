@@ -226,8 +226,11 @@ void DealBottles(Match &match)
         // The bottle rules' transforms (Water Chaser, Hellspirytus).
         bottle = static_cast<Drink>(rules::TransformBottle(match.m_Rule, static_cast<int>(bottle), Info(bottle).m_iAbv >= STRONG, match.m_u32Random));
     }
-    // GetSortedDrinks: the reference shot shows "5 5 1", strongest first (inferred).
-    std::stable_sort(match.m_Bottles.begin(), match.m_Bottles.end(), [](Drink a, Drink b) { return Info(a).m_iAbv > Info(b).m_iAbv; });
+    // GetSortedDrinks (0x144dea0f0): the highest Alcohol first, then the lower DrinkID (the order of Drink).
+    std::sort(match.m_Bottles.begin(), match.m_Bottles.end(), [&match](Drink a, Drink b) {
+        int iA = BottleAbv(match, a), iB = BottleAbv(match, b);
+        return iA != iB ? iA > iB : static_cast<int>(a) < static_cast<int>(b);
+    });
 }
 
 int ChangeCost(const Match &match)
@@ -246,6 +249,7 @@ void Change(Match &match)
     DealBottles(match);
 }
 
+// CalcDrinkDeckBonus (0x144decde0): the ABVs, +SPECIAL_BONUS a special, x1.5 for two of one Alcohol and x2 for three.
 Bonus DeckBonus(const Match &match)
 {
     Bonus bonus;
@@ -255,7 +259,7 @@ Bonus DeckBonus(const Match &match)
         bonus.m_iSpecial += Info(match.m_Bottles[i]).m_bSpecial ? 1 : 0;
         int iCount = 0;
         for (int j = 0; j < BOTTLES; j++)
-            iCount += match.m_Bottles[j] == match.m_Bottles[i];  // alike by drink [INF: the data has only the ABVs, which were equal for the base two]
+            iCount += BottleAbv(match, match.m_Bottles[j]) == BottleAbv(match, match.m_Bottles[i]);  // OutSameAlcoholCount: alike by Alcohol
         iSame = std::max(iSame, iCount);
     }
     int iTotal = bonus.m_iBase + SPECIAL_BONUS * bonus.m_iSpecial;
@@ -331,24 +335,30 @@ int BottleAbv(const Match &match, Drink drink) { return drink == Drink::ASTAQUIL
 int GlassAbv(const Match &match, Drink drink) { return rules::GlassAbv(match.m_Rule, BottleAbv(match, drink), drink == Drink::WATER); }
 
 namespace {
-// Demon's Liver (-N) and Bad Buzz (+N) in play: what each glass the player drinks changes by.
-int BuffOffset(const Match &match)
+constexpr int GLASS_LIMIT = 99;  // a glass's alcohol is held to -99 .. 99 at each step of the drink
+int ClampGlass(int iAlcohol) { return std::clamp(iAlcohol, -GLASS_LIMIT, GLASS_LIMIT); }
+
+// A Demon's Liver (-N) or Bad Buzz (+N) in play: the Value its BP_DrinkResultEffect_AddAlcohol adds to each glass.
+int BuffValue(Trick card)
 {
-    int iOffset = 0;
-    for (int i = 0; i < match.m_iBuffCount; i++) {
-        int iCard = static_cast<int>(match.m_Buffs[static_cast<size_t>(i)].m_Card);
-        iOffset += iCard >= static_cast<int>(Trick::BUZZ_1) ? iCard - static_cast<int>(Trick::BUZZ_1) + 1 : -(iCard - static_cast<int>(Trick::LIVER_1) + 1);
-    }
-    return iOffset;
+    int iCard = static_cast<int>(card);
+    return iCard >= static_cast<int>(Trick::BUZZ_1) ? iCard - static_cast<int>(Trick::BUZZ_1) + 1 : -(iCard - static_cast<int>(Trick::LIVER_1) + 1);
 }
 
-// A glass's gain for the player after the halving and the buffs (OffsetAlcoholResult: a gain, not a water). [INF: the order]
+// A glass's result for the player (0x144da9910): each buff in turn adds its Value; water (bIgnorePerGlassAlcoholEffects) takes
+// only a buff that raises it, and any other glass is then floored at 0.
 int PlayerGlass(const Match &match, int iGlass)
 {
-    int v = GlassValue(match, iGlass);
-    if (match.m_bHalve)
-        v /= 2;
-    return v > 0 ? std::max(0, v + BuffOffset(match)) : v;
+    int iAlcohol = GlassValue(match, iGlass);
+    if (match.m_iBuffCount == 0)
+        return iAlcohol;
+    const bool bIgnoresBuffs = match.m_Glasses[static_cast<size_t>(iGlass)] == Drink::WATER;
+    for (int i = 0; i < match.m_iBuffCount; i++) {
+        int iBuffed = ClampGlass(iAlcohol) + BuffValue(match.m_Buffs[static_cast<size_t>(i)].m_Card);
+        if (!bIgnoresBuffs || iBuffed > ClampGlass(iAlcohol))
+            iAlcohol = iBuffed;
+    }
+    return ClampGlass(bIgnoresBuffs ? iAlcohol : std::max(0, iAlcohol));
 }
 } // namespace
 
@@ -358,6 +368,9 @@ int PlayerGain(const Match &match)
     for (int iGlass : {match.m_iPlayerGlass, match.m_iPlayerGlass2})
         if (iGlass >= 0)
             iSum += PlayerGlass(match, iGlass);
+    // Double-Fist's BP_DrinkResultEffect_MultiplyAlco, on the total after the glasses: x0.5, truncated, when above 0.
+    if (match.m_bHalve && iSum > 0)
+        iSum /= 2;
     return iSum;
 }
 
@@ -439,18 +452,17 @@ Outcome DrinkGlasses(Match &match)
     // Femme's Blessing (PlayerMaxDownUnlessStronger): his drink not stronger than hers, his maximum falls before his glasses count.
     if (rules::Blessing(match.m_Rule) && iGain <= FemmeDrunk(match))
         match.m_Player.m_iMax = std::max(0, match.m_Player.m_iMax - rules::BLESSING_DROP);
-    int iBefore = match.m_Player.m_iIntoxication;
-    Drinks(match.m_Player, iGain);
-    match.m_iDrunk += std::max(0, iGain);
     match.m_iKissGain = 0;
-    if (match.m_bKiss && iGain > 0) {
-        // Pukey Kiss (CS_Battle_Trick_PukeyKiss_AfterCheer, between the cheer and the judgement): what the player gained goes
-        // to Femme instead. [INF: moved whole; the drunk total (experience) keeps it]
-        match.m_iKissGain = iGain;
-        match.m_Player.m_iIntoxication = iBefore;
-        match.m_Player.m_bBusted = false;
-        FemmeDrinks(match, iGain);
+    if (match.m_bKiss) {
+        // Pukey Kiss (BCS_DrinkResultEffect_GiveDeltaAlcohol, queued after its movie in CS_Battle_Trick_PukeyKiss_AfterCheer, so
+        // after Double-Fist's halving): the player's result becomes 0 and Femme takes what was above 0.
+        match.m_iKissGain = std::max(0, iGain);
+        iGain = 0;
+        if (match.m_iKissGain > 0)
+            FemmeDrinks(match, match.m_iKissGain);
     }
+    Drinks(match.m_Player, iGain);
+    match.m_iDrunk += std::max(0, iGain);  // AddRunAlcoholConsumed: the result after its effects (0x144da9b50)
 #ifdef _DEBUG
     ForceOverkill(match);
     g_iOverkillNext = 0;
@@ -469,7 +481,7 @@ void NextTurn(Match &match)
     match.m_Smashed = {};
     match.m_Opened = {};
     match.m_bBell = match.m_bHalve = match.m_bBreakthrough = match.m_bKiss = false;
-    match.m_iDoping = -1;
+    match.m_Dopings = {};
     match.m_iBreakChecks = 0;
     match.m_iKissGain = 0;
     PickLimit(match);  // Limit: this turn's one type of card
@@ -548,8 +560,6 @@ bool CanUseTrick(const Match &match, Trick trick)
             if (!match.m_Opened[static_cast<size_t>(i)] && GlassPresent(match, i))
                 return true;
         return false;
-    case Trick::DOPING:
-        return match.m_iDoping < 0;  // once a turn (a guess)
     case Trick::PUKEY_KISS:
         return !match.m_bKiss;
     default:
@@ -671,7 +681,12 @@ void UseBreakthrough(Match &match, int iGlass)
     match.m_iBreakChecks += iPercent >= 200 ? 2 : (iPercent >= 100 || 1 + Below(match, 100) <= iPercent) ? 1 : 0;
 }
 
-void UseDoping(Match &match) { match.m_iDoping = TrickRank(match, Trick::DOPING); }
+void UseDoping(Match &match)
+{
+    Match::Dopings &dopings = match.m_Dopings;
+    if (dopings.m_iCount < HAND_MAX)
+        dopings.m_aRank[static_cast<size_t>(dopings.m_iCount++)] = TrickRank(match, Trick::DOPING);
+}
 
 float CoinSpeed(int iRank) { return COIN_SPEED[std::clamp(iRank, 0, 3)]; }
 
@@ -715,15 +730,19 @@ int DrawCards(Match &match, Trick *pCards, Drink *pFrom)
             pFrom[iCount] = drink;
             pCards[iCount++] = Info(drink).m_Card;  // AdditionalSpecialSkill
         }
-        if (match.m_iDoping >= 0 && iCount < DRAW_MAX) {
-            pFrom[iCount] = Drink::HELLMOUTH;
-            pCards[iCount++] = static_cast<Trick>(static_cast<int>(Trick::LIVER_1) + match.m_iDoping);  // AddDrawCardByAlcoh
-        }
     }
+    // GA_MainGameState_DrawCard then gives every card of each DrawCardEffects entry in order: Breakthrough's (queued as it is
+    // used), then each Doping's (queued at the drink, GetLastDrink: one for each glass).
     for (int i = 0; i < match.m_iBreakChecks && iCount < DRAW_MAX; i++) {
         pFrom[iCount] = Drink::HELLMOUTH;
         pCards[iCount++] = Trick::CHECK;  // AddDrawCard
     }
+    const int iDrunk = (match.m_iPlayerGlass >= 0 ? 1 : 0) + (match.m_iPlayerGlass2 >= 0 ? 1 : 0);
+    for (int i = 0; i < match.m_Dopings.m_iCount; i++)
+        for (int j = 0; j < iDrunk && iCount < DRAW_MAX; j++) {
+            pFrom[iCount] = Drink::HELLMOUTH;
+            pCards[iCount++] = static_cast<Trick>(static_cast<int>(Trick::LIVER_1) + match.m_Dopings.m_aRank[static_cast<size_t>(i)]);
+        }
     return iCount;
 }
 
