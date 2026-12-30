@@ -70,7 +70,7 @@ Class-default `NextStateAbilityClass` [BP CDO of each GA]: Start -> PlayDrinkToB
 | Rounds in level 1 | 3 | [DA] DA_GameLevel_01 `Rounds` |
 | Femme max intoxication per round | 6, 12, 18 | [DA] `Rounds[i].FamAlcoholMax`; read by `GetCurrentFamAlcoholMax` [NAT] 0x144df0df0 as `max(1, round(FamAlcoholMax x difficulty multiplier))` (multiplier 1.0 on normal) |
 | Femme start intoxication | 0 (+1 if "One Drink, One Chat" was used) | `CS_Battle_Start` `@ApplyBattleStartBonus` [CHOBI] |
-| Player max intoxication | **15** at player LEVEL 1 [INF]. `DT_PlayerLevelStatus` row 1 `AlcoholMax` 15; +1 per player level (row 6 = 20, row 11 = 25). `Data_Initialize_Player.AlcoholMax` is 13 and `DA_MainGameRule.InitialAlcoholMax` is 10; the table value is the one `PlayerProgress` applies; the write is untraced. | [DA] |
+| Player max intoxication | **15** at player LEVEL 1. `DT_PlayerLevelStatus` row 1 `AlcoholMax` 15; +1 per player level (row 6 = 20, row 11 = 25). The level row's apply (0x144e05e50) writes it, clamped to 0..`MaxAlcoholMax` 99, and the base max is that plus the bonus (0x144e0a430). `Data_Initialize_Player.AlcoholMax` (13) and `DA_MainGameRule.InitialAlcoholMax` (14 in the asset) are not what a match uses. | [DA, NAT] |
 | Player start intoxication | 0 | Start @533 |
 | Bust test | new intoxication **>=** max | [NAT] 0x144daa38f `cmp [rsi+0x124], eax ; jl` skips bust, so bust when current >= max |
 | Intoxication update | `new = max(0, old + sum)` | [NAT] 0x144daa246 |
@@ -113,7 +113,7 @@ Nothing in the state machine limits the number of turns or rounds per match; a m
 
 Every drink has `AdditionalSkills` = SkillItemV2_0001 (weight 70), _0002 (20), _0003 (10) = Check, Double-Fist, Cool Off.
 
-**First match pool [INF]:** a new save has only the two non-special drinks unlocked (Hellmouth ABV 1 = weak, Hellquila ABV 5 = strong). Special drinks are unlocked by souls (`SOULS_UNIQUE_*`), transform-only drinks (Water, Hellspirytus, Astaquila) enter only through Femme rules or tricks. The default `UnlockedDrinkIDs` of a new save is unconfirmed, so the pool is inferred from the drink flags and the soul-unlock texts.
+**First match pool:** a new save has only the two non-special drinks unlocked (Hellmouth ABV 1 = weak, Hellquila ABV 5 = strong): `DA_MainGameRule.InitialUnlockedDrinks` [DA]. Special drinks are unlocked by souls (`SOULS_UNIQUE_*`); transform-only drinks (Water, Hellspirytus, Astaquila) enter only through Femme rules or tricks.
 
 ---
 
@@ -123,16 +123,18 @@ Each turn the game builds a **drink deck** of bottles and shows three of them (`
 
 `SetupDrinkDeck` [NAT 0x144df7710]:
 
-1. Clears the deck, builds the transform-rule list (subsystem draw modifier + rule asset `DrinkTransformRules`, both empty by default).
-2. Looks up a weighted pattern in `DA_MainGameRule.DrinkDeckPatterns` (entries `{StrongCount, WeakCount, Weight}`). **That array is empty** in the shipped asset and the constructor, so the fallback runs.
-3. Fallback: **three picks, each independently strong or weak with equal probability** (`rand()&0x7fff` scaled by a constant, truncated, `min(x,1)`; 0 means strong). Each pick draws a drink of that class (`0x144def8c0`): normally a random non-special unlocked drink of that class; with some probability a special drink (see below).
-4. Sorts the deck.
+1. Clears the deck, builds the transform-rule list (the subsystem draw modifier's rules, then the rule asset's `DrinkTransformRules`). The shipped asset has two: Hellmouth to Water at `Rate` 30 and Hellmouth to Hellspirytus at `Rate` 100, both with `bRequireTargetUnlocked`. Neither target is ever unlocked in a save, so they do nothing in normal play [DA, hand-decoded].
+2. Picks a pattern from `DA_MainGameRule.DrinkDeckPatterns` (`{StrongDrinkCount, WeakDrinkCount, Weight}`) by `RandRange(1, total weight)`, then deals its strong bottles, then its weak ones. The shipped asset holds **{1, 2, 45}, {2, 1, 45}, {0, 3, 5}, {3, 0, 5}** [DA, hand-decoded]: one or two strong bottles 45 percent each, three weak or three strong 5 percent each.
+3. Only with no pattern: three picks, each strong or weak with equal probability.
+4. Each bottle of a class comes from `0x144def8c0` (see below), then the transform rules; then the deck is sorted.
 
-Special-drink chance [INF from fields]: `SpecialDrinkRatePerKind` 10 (percent per unlocked special kind), `BaseDrinkMinRate` 60 (base drinks keep at least 60 percent), `Weak/StrongSpecialDrinkWeight` 50 and 50. With no special drinks unlocked the chance is 0, so a first-match bottle is always Hellmouth or Hellquila.
+Special-drink chance [NAT 0x144dee180, 0x144de6410, 0x144de6440; DA]: the pool of a class is its unlocked drinks that are enabled; `bDrawOnlyByTransform` drinks (Water, Hellspirytus, Astaquila) are left out, and the specials of that class form their own list. The base drink weighs `clamp(100 - SpecialDrinkRatePerKind x specials of the class, BaseDrinkMinRate, 100)` (10 and 60; 0 instead of 60 with the draw modifier's `bIgnoreBaseDrinkMinRate`), each special `Weak/StrongSpecialDrinkWeight` (50) x its soul boost x the draw modifier's and the difficulty's `SpecialDrinkRateMultiplier` (1 on both difficulties: `HardModifiers` sets only a Femme skill weight and `FamAlcoholMaxMultiplier` 1.5). A base drink comes when `rand() x 100 / 32767` is below `base x 100 / (base + specials' weight)`, else a special by weight. One special of a class: 36 percent; two: 56; four: 77. The rule asset sets none of these four fields, so the constructor's values stand.
+
+**First match pool:** `InitialUnlockedDrinks` is DA_Drink_0010 and 0020 [DA, hand-decoded], so a new save deals only Hellmouth and Hellquila until a soul unlocks a special.
 
 `DA_DeckTemplate00..03` (`Rate` 60/40/default/default, strong/weak counts 3+3, 4+2, 5+1, 6+0, each summing 6) exist but nothing in the exported Blueprints or in the native `SetupDrinkDeck` reads them; `InitDrinkDeckTemplates` is only a callable. Treat as unused. [BP grep, NAT]
 
-So the three bottles of a first-match turn are a multiset over {1, 5}, each element 1 or 5 with probability 1/2 [INF: assumes both base drinks are the only weak and strong drinks]. Possible sums: 3 (1/8), 7 (3/8), 11 (3/8), 15 (1/8).
+So the three bottles of a first-match turn sum to 3 (5 percent), 7 (45), 11 (45) or 15 (5).
 
 **Player controls at the bottle stage** [BP PlayDrinkToBoard]:
 
@@ -207,7 +209,7 @@ if (not bust-immune) and AlcoholCurrent >= AlcoholMax: bBusted = true, broadcast
 return true
 ```
 
-`WouldBustOnDrink` [NAT 0x144dab4b0] is the same arithmetic: `max(0, cur + sum) >= max`. `GetAlcoholOverflow` = `max(0, cur - max)` [NAT 0x144daa4d0]. The bust-immunity flag is the result of `0x144dab130` (effects on the other drinker); no level-1 source of it exists [INF].
+`WouldBustOnDrink` [NAT 0x144dab4b0] is the same arithmetic: `max(0, cur + sum) >= max`. `GetAlcoholOverflow` = `max(0, cur - max)` [NAT 0x144daa4d0]. The bust-immunity flag is `0x144dab130`, called from `0x144da9a40`: the drinker holds a `BCS_DrinkResultEffect_OverkillOnly` and the other drinker holds an active `BCS_DrinkResultEffect_GiveDeltaAlcohol` (0x144da93b0). The only `OverkillOnly` source is Femme's Last Call rule (`DA_FamSkillItem_0014`, `BCS_FamSkillAbility_OverkillOnlyFinish`); the only `GiveDeltaAlcohol` is Pukey Kiss. So under Last Call her own glass cannot bust her while his Kiss is pending. How the port orders Last Call's setback against the Kiss's drink is not yet checked against this.
 
 Worked example, round 1 (Femme max 6): a Hellquila (5) leaves her at 5; any next glass (Hellmouth 1 gives 6, Hellquila 5 gives 10) busts her. Six Hellmouths in a row also bust her at exactly 6.
 
@@ -237,7 +239,7 @@ TripDeathChanceAfterAchieved 0.05 once TripDeathEndingID 5 is reached   [NAT 0x1
 
 With Femme max 6, overkill needs her at 16 or more, which two base glasses (max 5 each, one per turn) cannot do.
 
-**Player XP:** each drink with positive sum adds to `TotalAlcoholConsumed` and the XP; `DT_PlayerLevelStatus` thresholds: XP 30 for player LEVEL 2, then more; each level raises `AlcoholMax` by 1 (LEVEL 6 = 20), gives lives (LP 1 at LEVEL 3, 2 at LEVEL 6) and hand size (HandLimit 2 -> 3 -> 4). [DA, XP rule INF]
+**Player XP:** each drink with positive sum adds to `TotalAlcoholConsumed` and the XP; `DT_PlayerLevelStatus` thresholds: XP 30 for player LEVEL 2, then more; each level raises `AlcoholMax` by 1 (LEVEL 6 = 20), gives lives (LP 1 at LEVEL 3, 2 at LEVEL 6) and hand size (HandLimit 2 -> 3 -> 4). [DA; the XP: `AddRunAlcoholConsumed(total)` when the total is above 0, NAT 0x144da9b50]
 
 **Lose (`BustPlayer`)** [BP]: `FAM_LOSE`; `GetLP() == 0` -> `CS_EVENT_020_00`, then `GameOver` (`@AchieveEnding 1`, `WB_GameOver` growth screen). LP > 0 -> `CS_Battle_Lose` (RemainLife = LP) -> `@StartSearchMode Win=false`, one life lost (native). **Player LP at LEVEL 1 is 0.** A `Start CoinFlip` function exists in `BustPlayer` but the entry path does not call it.
 
@@ -251,7 +253,7 @@ With Femme max 6, overkill needs her at 16 or more, which two base glasses (max 
 
 **Draw** [BP DrawCard + DA]: after each non-bust turn, for each drink the player drank, one card from that drink's `AdditionalSkills` (weights 70/20/10 = Check / Double-Fist / Cool Off; `RandomDrawRate`, with `HandCountDrawDecay` 0.7 for the 2nd and 3rd cards). A special drink also gives its fixed card. Hand limit from the level table (LEVEL 1: 2); over the limit enters discard mode for `HandDiscardCoinPerCard` (20 coins) [NAT]. Then every card of each `DrawCardEffects` entry, in order: Breakthrough's Checks (queued as it is used), then each Doping's Livers (queued at the drink); the list is then cleared [BP GA_MainGameState_DrawCard].
 
-**Starting hand [INF]:** `GetInitialActiveTrickCount` = `min(5, TrickCount + bonus)` [NAT 0x144d1faf0] and `DT_PlayerLevelStatus` `TrickCount` is 0 at LEVEL 1, so the first turn has **no cards** and `SelectTrickCard` ends immediately. `InitialCurrentSkillItemCount = 3` in the rule asset (probably the three always-unlocked card types) is not a starting hand.
+**Starting hand** [NAT 0x144e0ffa0 `ResetCurrentSkillItemsToInitial`]: `min(5, TrickCount + bonus)` cards, stopping when the hand is full. Each is drawn by weight from the `AdditionalSkills` of the `InitialUnlockedDrinks` (70/20/10 each), times `HandCountDrawDecay` for every copy already held, as a glass's card. `TrickCount` is 0 at LEVEL 1, so the first turn has **no cards**. `InitialCurrentSkillItemCount` (3) is not read there.
 
 **Use rule:** a card needs the player's **current intoxication >= `RequiredAlcohol`** ([DA] `RankRequiredAlcohol` per rank; rank 1 shown) and `CanUseTrick`. The rank it has is not always the owned one: `GetEffectiveTrickRank` [NAT 0x144dce5f0] goes down from it until the intoxication is enough (0 at the least), so a Check is usable from 1. Costs coins via `GetTrickUseCoinCost` (0 in the data examined). Used before choosing a glass.
 

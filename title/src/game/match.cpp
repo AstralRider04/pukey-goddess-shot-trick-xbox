@@ -38,8 +38,13 @@ constexpr int BELL_CHANCE[4] = {50, 70, 90, 100};       // SelectGlassTwice_Fam'
 constexpr int BREAK_CHECKS[4] = {0, 50, 100, 200};      // Breakthrough: Checks at the draw, in percent (200: two)
 constexpr int RESET_CHECK[4] = {0, 25, 50, 100};        // Resetting Shot: a Check besides
 constexpr float COIN_SPEED[4] = {60, 40, 24, 12};  // PF_COINFLIP_A_1212_0 to _3, by RotateSpeedPercent 100, 50, 25, 10
-// Special drinks: SpecialDrinkRatePerKind 10 percent each unlocked kind of the glass's strength, the base kept at 60 percent.
-constexpr int SPECIAL_RATE = 10, SPECIAL_MAX = 40;
+// Special drinks (0x144dee180, DA_MainGameRule's defaults): the base drink weighs 100 less SpecialDrinkRatePerKind for each unlocked
+// special of the bottle's strength, at least BaseDrinkMinRate; each special weighs Weak/StrongSpecialDrinkWeight times its boost.
+constexpr int SPECIAL_RATE = 10, BASE_MIN_RATE = 60, SPECIAL_WEIGHT = 50;
+constexpr int START_TRICKS_MAX = 5;  // GetInitialActiveTrickCount: min(5, TrickCount + bonus)
+// DA_MainGameRule.DrinkDeckPatterns: a turn's strong and weak bottles, picked by weight (0x144df7710).
+struct DeckPattern { int m_iStrong, m_iWeight; };
+constexpr DeckPattern DECK_PATTERNS[] = {{1, 45}, {2, 45}, {0, 5}, {3, 5}};
 
 // DA_GameLevel_01 to _05: Rounds[i].FamAlcoholMax and RerollCostBase.
 constexpr int FEMME_MAX[4][3] = {{6, 12, 18}, {36, 42, 48}, {66, 72, 78}, {108, 138, 168}};
@@ -185,44 +190,64 @@ void Start(Match &match, int iRound, uint32_t u32Seed)
     match.m_Boost.fill(1.0f);
     match.m_Femme.m_iMax = FemmeMax(iRound);
     match.m_iFollowAbv = 0;
-    for (int i = 0; i < status.m_iStartTricks; i++)  // Starting Hand Size
-        AddTrick(match, static_cast<Trick>(Below(match, 3)));
+    // ResetCurrentSkillItemsToInitial (0x144e0ffa0): Starting Hand Size cards (at most 5) while the hand has room, each drawn from the
+    // initially unlocked drinks' AdditionalSkills with HandCountDrawDecay, as a glass's card.
+    for (int i = 0; i < std::min(status.m_iStartTricks, START_TRICKS_MAX) && match.m_iHandCount < match.m_iHandLimit; i++)
+        AddTrick(match, DrawTrick(match));
 }
 
 namespace {
 // A bottle of the class (strong or weak): a special drink of it with its rate, else the plain one. Sudden Death's AllowedAlcohols
 // (5 and 9) let a drink in by its ABV alone, without the strong-or-weak draw (0x144dee7b9): that is every strong special, and its
 // TemporarilyDrawableDrinks make Hellspirytus a plain drink beside Hellquila, the two drawn evenly.
-Drink DealOne(Match &match, bool bSuddenDeath)
+Drink DealOne(Match &match, bool bStrong, bool bSuddenDeath)
 {
-    bool bStrong = bSuddenDeath || Below(match, 2) == 1;
     int aKinds[SPECIALS], iCount = 0;
-    float aRates[SPECIALS], flSum = 0;
+    float aWeights[SPECIALS], flSpecials = 0;
     for (int d = FIRST_SPECIAL; d < DRINK_KINDS; d++)
         if ((DRINKS[d].m_iAbv >= STRONG) == bStrong && souls::DrinkUnlocked(d)) {
             aKinds[iCount] = d;
-            aRates[iCount] = std::max(match.m_Boost[static_cast<size_t>(d - FIRST_SPECIAL)], 0.0f) * SPECIAL_RATE;
-            flSum += aRates[iCount++];
+            aWeights[iCount] = std::max(match.m_Boost[static_cast<size_t>(d - FIRST_SPECIAL)], 0.0f) * SPECIAL_WEIGHT;
+            flSpecials += aWeights[iCount++];
         }
-    if (iCount > 0 && static_cast<float>(Below(match, 100)) < std::min(flSum, static_cast<float>(SPECIAL_MAX))) {
-        float flRoll = static_cast<float>(Next(match) % 10000u) / 10000.0f * flSum;
+    const float flBase = static_cast<float>(std::clamp(100 - SPECIAL_RATE * iCount, BASE_MIN_RATE, 100));
+    const float flRoll = static_cast<float>(Next(match) % 10000u) / 100.0f;  // 0 to 100, as rand() & 0x7FFF x 100 / 32767
+    if (flSpecials > 0 && flRoll >= flBase * 100.0f / (flBase + flSpecials)) {
+        float flPick = static_cast<float>(Next(match) % 10000u) / 10000.0f * flSpecials;
         for (int i = 0; i < iCount; i++) {
-            if (flRoll < aRates[i] || i == iCount - 1)
+            if (flPick < aWeights[i] || i == iCount - 1)
                 return static_cast<Drink>(aKinds[i]);
-            flRoll -= aRates[i];
+            flPick -= aWeights[i];
         }
     }
     if (bSuddenDeath)
         return Below(match, 2) == 0 ? Drink::HELLQUILA : Drink::HELLSPIRYTUS;
     return bStrong ? Drink::HELLQUILA : Drink::HELLMOUTH;
 }
+
+int PatternStrong(Match &match)
+{
+    int iTotal = 0;
+    for (const DeckPattern &pattern : DECK_PATTERNS)
+        iTotal += pattern.m_iWeight;
+    int iRoll = 1 + Below(match, iTotal);  // RandRange(1, total)
+    for (const DeckPattern &pattern : DECK_PATTERNS) {
+        if (iRoll <= pattern.m_iWeight)
+            return pattern.m_iStrong;
+        iRoll -= pattern.m_iWeight;
+    }
+    return DECK_PATTERNS[0].m_iStrong;
+}
 } // namespace
 
 void DealBottles(Match &match)
 {
     match.m_iFollowAbv = match.m_Femme.m_iIntoxication;  // Astaquila's number, her intoxication as the bottles come
-    for (Drink &bottle : match.m_Bottles) {
-        bottle = DealOne(match, rules::OnlyStrong(match.m_Rule));
+    const bool bSuddenDeath = rules::OnlyStrong(match.m_Rule);
+    const int iStrong = bSuddenDeath ? BOTTLES : PatternStrong(match);  // the strong bottles first, then the weak
+    for (int i = 0; i < BOTTLES; i++) {
+        Drink &bottle = match.m_Bottles[static_cast<size_t>(i)];
+        bottle = DealOne(match, i < iStrong, bSuddenDeath);
         // The bottle rules' transforms (Water Chaser, Hellspirytus).
         bottle = static_cast<Drink>(rules::TransformBottle(match.m_Rule, static_cast<int>(bottle), Info(bottle).m_iAbv >= STRONG, match.m_u32Random));
     }

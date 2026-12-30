@@ -113,6 +113,20 @@ int main()
             }
         }
         CHECK(std::abs(iSpirytus - 3000) < 200);
+        // DrinkDeckPatterns: one or two strong bottles 45% each, none or three 5% each; no special unlocked.
+        m.m_Rule = {};
+        int aStrong[match::BOTTLES + 1] = {};
+        for (int i = 0; i < 4000; i++) {
+            match::DealBottles(m);
+            int iStrong = 0;
+            for (match::Drink d : m.m_Bottles) {
+                CHECK(d == match::Drink::HELLQUILA || d == match::Drink::HELLMOUTH);
+                iStrong += d == match::Drink::HELLQUILA;
+            }
+            aStrong[iStrong]++;
+        }
+        CHECK(std::abs(aStrong[1] - 1800) < 150 && std::abs(aStrong[2] - 1800) < 150);
+        CHECK(std::abs(aStrong[0] - 200) < 70 && std::abs(aStrong[3] - 200) < 70);
         m.m_Rule.m_iRule = DOUBLE;
         m.m_iCoins = 100;
         m.m_iChanges = 1;
