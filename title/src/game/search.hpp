@@ -345,7 +345,7 @@ struct Search {
     uint8_t m_u8Paintings = 0;     // the series seen (MarkPaintingSeen): a bit for each
     uint32_t m_u32Endings = 0;     // the endings reached (bit n: AchieveEnding n)
     uint32_t m_u32RunEndings = 0;  // ... since New Game
-    uint8_t m_u8Nights = 0;        // RecordOneNight, since New Game
+    uint8_t m_u8Nights = 0;        // RecordOneNight, in all: New Game keeps them (0x144e11214)
     bool m_bFamInRoom = false;     // SetFamInRoom (FamRetreatOnWin)
     bool m_aTipKnown[TIP_COUNT] = {};  // the notes found (all by rabbits, Memo000 the first)
     bool m_bBarDrinkUsed = false;  // One Drink, One Chat taken this visit (the menu no longer offers it)

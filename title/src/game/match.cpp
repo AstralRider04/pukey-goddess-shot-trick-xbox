@@ -486,7 +486,7 @@ Outcome DrinkGlasses(Match &match)
         // after Double-Fist's halving): the player's result becomes 0 and Femme takes what was above 0.
         // Its drink reaches her through her own effects (0x144dab980): Demon's Decree's InvertAlcohol, then Last Call's OverkillOnly.
         match.m_iKissGain = std::max(0, iGain);
-        iGain = 0;
+        iGain = 0;  // no xp for this one. what did you think you'd learn
         FemmeDrinks(match, rules::FemmeDrinkReduces(match.m_Rule) ? -match.m_iKissGain : match.m_iKissGain);
     }
     Drinks(match.m_Player, iGain);
@@ -725,6 +725,7 @@ void HeavenHell(Match &match, int iGlass, bool bHeads)
     match.m_Opened[static_cast<size_t>(iGlass)] = true;
 }
 
+// sharing is caring
 void UseKiss(Match &match)
 {
     match.m_bKiss = match.m_bKissUsed = true;

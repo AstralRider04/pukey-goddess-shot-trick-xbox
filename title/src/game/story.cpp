@@ -785,6 +785,7 @@ void BuildNight(const Search &search)
     ImageIn();
     Line("EVE_090_000");
     Line("EVE_090_010");
+    // scandalous!
     Show("T_EVENT_040_020", "EVE_090_020_SE_1");
     Line("EVE_090_020");
     Black(0.3f, 1);  // (the line stays over the next picture)
@@ -796,7 +797,7 @@ void BuildNight(const Search &search)
     ImageOut();
     Panel("T_EVENT_040_040");
     Black(0.3f, 0);
-    if (search.m_u8Nights + 1 >= 3 && !ReachedThisRun(search, 2)) {  // OneNightEnding
+    if (search.m_u8Nights % NIGHTS_TO_ENDING == NIGHTS_TO_ENDING - 1 && !ReachedThisRun(search, 2)) {  // OneNightEnding
         Wait(2.0f);
         Black(0.3f, 1);
         Add(Op::SOUND, "EVE_090_030_SE_BLACK");
@@ -1356,8 +1357,8 @@ void Update(Search &search, const Presses &pressed, float flSeconds, bool &bStan
             case Op::SET_ROOM:
                 search.m_bFamInRoom = step.m_iI != 0;
                 break;
-            case Op::NIGHT:
-                search.m_u8Nights = static_cast<uint8_t>(std::min(search.m_u8Nights + 1, 99));
+            case Op::NIGHT:  // had sex with femme again (after 99 times she has lost count too, so it goes round)
+                search.m_u8Nights = static_cast<uint8_t>(search.m_u8Nights < MAX_NIGHTS ? search.m_u8Nights + 1 : MAX_NIGHTS - NIGHTS_TO_ENDING + 1);
                 break;
             case Op::LUST:
                 souls::Owned().m_bLustTip = true;

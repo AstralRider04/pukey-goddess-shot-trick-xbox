@@ -72,7 +72,7 @@ int BattleCoins(const Battle &battle);
 bool BattleMenuAllowed(const Battle &battle);
 int BattleTurn(const Battle &battle);
 bool BattleLostOverkill(const Battle &battle);  // the player went over their max by 10 or more (TripDeath can follow)
-bool BattleKissWin(const Battle &battle);       // a Pukey Kiss was used in the match (KeyItemSpitOnWin)
+bool BattleKissWin(const Battle &battle);       // a Pukey Kiss was used in the match (KeyItemSpitOnWin). won by kissing. technically
 bool BattleFemmeRetreats(const Battle &battle);  // FamRetreatOnWin: beaten by an overkill from level 3 on
 int BattleDrunk(const Battle &battle);  // the alcohol the player drank in the match: the experience it gives
 int BattleRound(const Battle &battle);

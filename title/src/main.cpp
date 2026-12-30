@@ -2109,6 +2109,7 @@ restart:  // the title again after a game over
 #if !defined(BAR_TOUR) && !defined(SKIP_TITLE)
                 stored.m_u32Endings = search.m_u32Endings;
                 stored.m_u32RunEndings = search.m_u32RunEndings;
+                stored.m_u8Nights = search.m_u8Nights;  // the sex counts even if it got you leashed (this used to forget it)
                 stored.m_bSeenFirstPlay = help::Seen(help::Kind::ROUND);
                 stored.m_bSeenLevel = help::Seen(help::Kind::LEVEL);
                 stored.m_iTutorial = tutorial::State();

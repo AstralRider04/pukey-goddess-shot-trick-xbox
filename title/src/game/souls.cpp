@@ -141,6 +141,7 @@ void Reset() { g_State = State{}; }
 
 int Capacity(int iPlayerLevel) { return std::min(match::StatusAt(iPlayerLevel).m_iSouls, PENDING_MAX); }
 
+// souls are filling, check for room first
 bool CanSwallow(int iId)
 {
     if (iId <= NONE || iId >= Count())

@@ -771,7 +771,7 @@ struct FilmShow {
 };
 
 // Pukey Kiss, once both have drunk.
-enum class KissStep { TO_COME, ON, DONE };
+enum class KissStep { TO_COME, ON, DONE };  // anticipation, regret, mouthwash
 struct KissScene {
     KissStep m_Step = KissStep::TO_COME;
     bool m_bVoiceBegun = false;

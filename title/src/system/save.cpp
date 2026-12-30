@@ -17,6 +17,7 @@
 #include "game/match.hpp"
 #include "game/rules.hpp"
 #include "game/souls.hpp"
+#include "game/story.hpp"
 
 namespace saves = xodk::console::saves;
 namespace safe_save = xodk::runtime::files::safe_save;
@@ -145,7 +146,11 @@ bool Read(const std::string &path, Progress &progress)
     ReadDigits(document.GetStringValue("Progress", "Notes", ""), p.m_aTipKnown, TIP_COUNT, 1);
     p.m_u8Paintings = static_cast<uint8_t>(Number(document, "Progress", "Paintings", 0, 0, 7));  // (optional: none seen in an older save)
     p.m_bFamInRoom = document.GetBoolValue("Progress", "FamInRoom", false);
-    p.m_u8Nights = static_cast<uint8_t>(Number(document, "Progress", "Nights", 0, 0, 99));  // (optional too)
+    // (optional too; "Nights", from before "NightsTotal", missed the night that ended in END_010:
+    // the save claimed to be a virgin every new game, right after femme had it on the leash.)
+    int iOldNights = Number(document, "Progress", "Nights", 0, 0, story::MAX_NIGHTS - 1);
+    bool bMissedOne = (p.m_u32Endings >> 2 & 1) != 0 && iOldNights >= story::NIGHTS_TO_ENDING - 1;
+    p.m_u8Nights = static_cast<uint8_t>(Number(document, "Progress", "NightsTotal", iOldNights + (bMissedOne ? 1 : 0), 0, story::MAX_NIGHTS));
     // The souls swallowed (AcquiredSoulCounts): "id:count" pairs; a save from before them has none, but the first key item it holds
     // came with its soul. The tip LustSoul is kept for the Lust series.
     {
@@ -224,7 +229,7 @@ std::string Write(const Progress &p)
     text += "Notes=" + Digits(p.m_aTipKnown, TIP_COUNT) + "\r\n";
     number("Paintings", p.m_u8Paintings);
     yes("FamInRoom", p.m_bFamInRoom);
-    number("Nights", p.m_u8Nights);
+    number("NightsTotal", p.m_u8Nights);
     {
         std::string owned;
         for (int iId = 1; iId < souls::MAX_SOULS; iId++)

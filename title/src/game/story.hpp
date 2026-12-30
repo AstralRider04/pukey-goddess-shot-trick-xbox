@@ -21,6 +21,10 @@ struct Presses;
 
 namespace story {
 
+// OneNightEndingCount (0x144de839d): every third night ends in END_010. RecordOneNight counts from 0 again at the third; here the total is kept.
+// how many times have i had sex with femme until she wants to put me on a dog leash
+constexpr int NIGHTS_TO_ENDING = 3, MAX_NIGHTS = 99;
+
 // DA_GameLevel_01 to _05: the level's SearchBGM, and its BattleBGMByAlcohol (the stem for the alcohol of the drunker of
 // the two: -1, -2 and -4 from two thresholds each).
 const char *SearchMusic(int iLevel);

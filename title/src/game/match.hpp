@@ -283,7 +283,7 @@ void CoolOff(Match &match);
 int CheckExtraChance(const Match &match);           // Check: percent to check another glass too
 void UseDoubleFist(Match &match);                   // takes two glasses; may halve the gain
 void UseBlessing(Match &match, int iGlass);         // the glass's ABV x 2 to 5
-bool UseBell(Match &match);                         // Femme drinks two glasses (true: it worked)
+bool UseBell(Match &match);                         // Femme drinks two glasses (true: it worked. false: you rang a bell at a demon for nothing)
 void UseBreakthrough(Match &match, int iGlass);     // the glass smashed; the player no longer picks
 void UseDoping(Match &match);
 void HeavenHell(Match &match, int iGlass, bool bHeads);  // the glass turned into Water (the coin's heads) or Hellspirytus
