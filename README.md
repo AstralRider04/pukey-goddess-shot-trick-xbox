@@ -6,9 +6,22 @@ story's four levels with their endings, the trick cards, and 99 Showdowns in Hel
 It runs on a console with 64 or 128 MB of memory, and in xemu. In the speed test of 2026-12-21 on a console at 640 x 480, matches ran
 at 57 to 60 frames a second. The bar ran at 56 to 60 on level 1 and at 46 to 52 on levels 2 to 4.
 
-**This repository holds none of the game's files:** no art, music, voices or program code. You need your own copy of the game on Steam
+**This repository holds none of the game's files:** no art, music, voices or program code, apart from what the screenshots show. You need your own copy of the game on Steam
 (version 1.0.2). The tools here read it and make the files the XBox program loads. The notes in `docs/` describe how the game works and
 quote a few of its lines. This project has no connection to Alliance Arts.
+
+## Screenshots
+
+Taken in xemu at 640 x 480 in widescreen, all from level 1. Click one to see it full size.
+
+<p align="center">
+  <a href="docs/images/title.jpg"><img src="docs/images/title.jpg" width="29%" hspace="1.5%" vspace="1.5%" alt="The title screen" title="The title screen"></a>
+  <a href="docs/images/bar.jpg"><img src="docs/images/bar.jpg" width="29%" hspace="1.5%" vspace="1.5%" alt="Femme behind the bar, seen while walking around" title="Femme behind the bar, seen while walking around"></a>
+  <a href="docs/images/bottles.jpg"><img src="docs/images/bottles.jpg" width="29%" hspace="1.5%" vspace="1.5%" alt="Choosing the round's three bottles" title="Choosing the round's three bottles"></a>
+  <a href="docs/images/cards.jpg"><img src="docs/images/cards.jpg" width="29%" hspace="1.5%" vspace="1.5%" alt="The trick cards in hand" title="The trick cards in hand"></a>
+  <a href="docs/images/check.jpg"><img src="docs/images/check.jpg" width="29%" hspace="1.5%" vspace="1.5%" alt="The Check card's lighter" title="The Check card's lighter"></a>
+  <a href="docs/images/toast.jpg"><img src="docs/images/toast.jpg" width="29%" hspace="1.5%" vspace="1.5%" alt="The toast with Femme" title="The toast with Femme"></a>
+</p>
 
 ## Building
 
